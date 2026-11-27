@@ -33,7 +33,8 @@
       newsUpdated: 'aggiornata',
       newsRemoved: 'rimossa',
       newsLatest: 'Più recente',
-      voteThanks: 'Grazie per il feedback!'
+      voteThanks: 'Grazie per il feedback!',
+      update: 'Nuova versione disponibile'
     },
     en: {
       welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
@@ -51,7 +52,8 @@
       newsUpdated: "updated",
       newsRemoved: "removed",
       newsLatest: "Latest",
-      voteThanks: "Thanks for the feedback!"
+      voteThanks: "Thanks for the feedback!",
+      update: "New version available"
     },
     fr: {
       welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
@@ -69,7 +71,8 @@
       newsUpdated: "mise à jour",
       newsRemoved: "supprimée",
       newsLatest: "Plus récent",
-      voteThanks: "Merci pour votre retour !"
+      voteThanks: "Merci pour votre retour !",
+      update: "Nouvelle version disponible"
     },
     de: {
       welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
@@ -87,7 +90,8 @@
       newsUpdated: 'aktualisiert',
       newsRemoved: 'entfernt',
       newsLatest: 'Neueste',
-      voteThanks: 'Danke für das Feedback!'
+      voteThanks: 'Danke für das Feedback!',
+      update: 'Neue Version verfügbar'
     },
     nl: {
       welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
@@ -105,7 +109,8 @@
       newsUpdated: 'bijgewerkt',
       newsRemoved: 'verwijderd',
       newsLatest: 'Nieuwste',
-      voteThanks: 'Bedankt voor je feedback!'
+      voteThanks: 'Bedankt voor je feedback!',
+      update: 'Nieuwe versie beschikbaar'
     }
   };
 
@@ -201,6 +206,7 @@
     applyLang(Lang);
     loadSessionFromStorage();
     watchKnowledgeBase();
+    watchVersion();
   }
 
   function initWidget() {
@@ -228,6 +234,7 @@
     bindEvents('widget');
     applyLang(Lang);
     watchKnowledgeBase();
+    watchVersion();
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('ws-chat').classList.contains('open')) closeChat(); });
     document.addEventListener('click', function (e) { var chat = document.getElementById('ws-chat'), btn = document.getElementById('ws-btn'); if (chat.classList.contains('open') && !chat.contains(e.target) && e.target !== btn && !btn.contains(e.target)) closeChat(); });
   }
@@ -698,6 +705,60 @@
       }
     };
     xhr.send();
+  }
+
+
+  // ---------------------------------------------------------------------
+  // Aggiornamento automatico: se viene pubblicata una nuova versione, la
+  // pagina si ricarica da sola (la conversazione è salvata, non si perde).
+  // ---------------------------------------------------------------------
+  var loadedVersion = '';
+  var versionChecked = false;
+
+  function currentAssetVersion() {
+    var tag = document.querySelector('script[src*="/static/widget.js"]');
+    if (!tag) return '';
+    var match = /[?&]v=([a-z0-9]+)/i.exec(tag.getAttribute('src') || '');
+    return match ? match[1] : '';
+  }
+
+  function showUpdateBanner(version) {
+    if (document.getElementById('ws-update')) return;
+    var el = document.createElement('button');
+    el.id = 'ws-update';
+    el.type = 'button';
+    el.textContent = '⬆️ ' + T('update') + ' · ' + version;
+    el.addEventListener('click', function () { location.reload(); });
+    document.body.appendChild(el);
+  }
+
+  function checkVersion() {
+    fetch(BASE_URL + '/api/version', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.version) return;
+        if (!loadedVersion) {
+          loadedVersion = currentAssetVersion() || d.version;
+          versionChecked = true;
+          return;
+        }
+        if (d.version !== loadedVersion) {
+          // niente messaggi in volo e campo vuoto: ricarico in automatico
+          var inp = document.getElementById('ws-inp-field');
+          if (!loading && (!inp || !inp.value.trim())) {
+            location.reload();
+            return;
+          }
+          showUpdateBanner(d.version);
+        }
+      })
+      .catch(function () {});
+  }
+
+  function watchVersion() {
+    loadedVersion = currentAssetVersion();
+    checkVersion();
+    setInterval(checkVersion, 90000);
   }
 
   // Feedback 👍/👎 (solo raccolta: non modifica da sola la knowledge base)

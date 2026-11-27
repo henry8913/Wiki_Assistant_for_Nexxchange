@@ -142,6 +142,14 @@ if static_dir.exists():
 
         return JSONResponse(summary(limit))
 
+    @app.get("/api/version")
+    async def app_version():
+        """Versione degli asset: la UI la usa per aggiornarsi da sola."""
+        return JSONResponse(
+            {"version": ASSET_VERSION},
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
+
     @app.get("/api/releases")
     async def releases_page(limit: int = 10):
         """Note di rilascio: cosa è cambiato nelle ultime formazioni."""
