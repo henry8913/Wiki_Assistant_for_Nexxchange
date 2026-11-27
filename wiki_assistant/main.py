@@ -61,8 +61,8 @@ ASSET_VERSION = _asset_version()
 if static_dir.exists():
     app.mount("/static", NoCacheStaticFiles(directory=str(static_dir)), name="static")
 
-    @app.get("/chat", response_class=HTMLResponse)
-    async def chat_page():
+    @app.api_route("/chat", methods=["GET", "HEAD"], response_class=HTMLResponse)
+    async def chat_page(request: Request):
         html = (static_dir / "chat.html").read_text(encoding="utf-8")
         # aggiunge ?v=<hash> così il browser/CDN scarica la versione nuova
         html = re.sub(
@@ -70,14 +70,14 @@ if static_dir.exists():
             rf'\1?v={ASSET_VERSION}"',
             html,
         )
-        return HTMLResponse(
-            html,
-            headers={
-                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            },
-        )
+        headers = {
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        }
+        if request.method == "HEAD":
+            return HTMLResponse("", headers=headers)
+        return HTMLResponse(html, headers=headers)
 
     @app.post("/hooks/confluence")
     async def confluence_webhook(request: Request):
