@@ -384,7 +384,7 @@ def render(
 
     initial = escape((user or "?")[:1].upper())
     csv_href = "/admin/export.csv?" + urlencode(
-        {"status": status, "lang": lang, "q": q}
+        {"status": status, "lang": lang, "q": q, "v": asset_version or "1"}
     )
     error_banner = (
         '<div class="info err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '

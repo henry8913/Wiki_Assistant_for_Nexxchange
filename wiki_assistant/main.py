@@ -133,8 +133,14 @@ FEEDBACK_WINDOW = 60
 
 
 def _client_key(request: Request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    return (forwarded or (request.client.host if request.client else "?"))[:64]
+    """IP del client, senza fidarsi del primo X-Forwarded-For (falsificabile)."""
+    cf = (request.headers.get("cf-connecting-ip") or "").strip()
+    if cf:
+        return cf[:64]
+    hops = [h.strip() for h in (request.headers.get("x-forwarded-for") or "").split(",") if h.strip()]
+    if hops:
+        return hops[-1][:64]
+    return (request.client.host if request.client else "?")[:64]
 
 
 def _too_many(key: str, limit: int, window: int) -> bool:
@@ -340,13 +346,13 @@ if static_dir.exists():
     async def admin_login(request: Request):
         from fastapi.responses import RedirectResponse
 
-        key = f"login:{_client_key(request)}"
-        if _too_many(key, LOGIN_MAX_FAILS, LOGIN_WINDOW):
-            return RedirectResponse(url="/admin/login?err=2", status_code=303)
-
         form = await request.form()
         username = str(form.get("username", "")).strip()[:80]
         password = str(form.get("password", ""))[:200]
+
+        key = f"login:{_client_key(request)}:{username.lower()}"
+        if _too_many(key, LOGIN_MAX_FAILS, LOGIN_WINDOW):
+            return RedirectResponse(url="/admin/login?err=2", status_code=303)
         expected = _admin_credentials().get(username)
 
         if not expected or not secrets.compare_digest(password, expected):
