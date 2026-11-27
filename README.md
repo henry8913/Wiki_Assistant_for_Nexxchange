@@ -331,6 +331,9 @@ Se il webhook non parte (o non è configurato), il workflow `ingest.yml` rifà c
 la formazione ogni 6 ore. Puoi anche lanciarlo a mano dal tab **Actions → Nightly Wiki
 Ingestion → Run workflow**.
 
+> Nota: GitHub disattiva i workflow schedulati dopo 60 giorni di inattività del
+> repository. In quel caso basta un push (o riattivarli dal tab Actions).
+
 ### 3. Deploy dei PDF
 
 Quando un commit contiene file in `wiki_update/`, il workflow di deploy lancia la

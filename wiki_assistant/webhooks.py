@@ -76,7 +76,7 @@ async def _run_ingestion() -> None:
     _state["running"] = True
     _state["last_run_started"] = time.time()
     started = time.time()
-    print("[webhook] avvio formazione automatica...")
+    print("[webhook] avvio formazione automatica...", flush=True)
 
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -100,14 +100,15 @@ async def _run_ingestion() -> None:
         ]
         print(
             f"[webhook] formazione terminata in {time.time() - started:.0f}s "
-            f"(exit {proc.returncode})"
+            f"(exit {proc.returncode})",
+            flush=True,
         )
         for line in interesting[-8:]:
-            print(f"[webhook] {line}")
+            print(f"[webhook] {line}", flush=True)
 
         _state["last_exit_code"] = proc.returncode
     except Exception as exc:
-        print(f"[webhook] formazione fallita: {exc}")
+        print(f"[webhook] formazione fallita: {exc}", flush=True)
         _state["last_exit_code"] = -1
     finally:
         _state["running"] = False
