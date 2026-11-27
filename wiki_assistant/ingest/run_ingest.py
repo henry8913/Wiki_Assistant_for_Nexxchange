@@ -209,6 +209,46 @@ def ingest_all(
     )
 
 
+def clear_knowledge_base() -> None:
+    """Empty the knowledge base: vectors and content metadata.
+
+    Sessions and chat history are untouched. The next ingestion rebuilds
+    everything from scratch, so documents deleted from the wiki do not leave
+    stale chunks behind.
+    """
+    from sqlalchemy import create_engine, text
+
+    from wiki_assistant.config import DATABASE_URL
+    from wiki_assistant.embeddings import VECTOR_TABLE
+
+    engine = create_engine(DATABASE_URL)
+
+    def qualified(conn, table: str) -> str | None:
+        schema = conn.execute(
+            text(
+                "SELECT table_schema FROM information_schema.tables "
+                "WHERE table_name = :t LIMIT 1"
+            ),
+            {"t": table},
+        ).scalar()
+        return f'"{schema}"."{table}"' if schema else None
+
+    try:
+        with engine.connect() as conn:
+            vectors = qualified(conn, VECTOR_TABLE)
+            if vectors:
+                deleted = conn.execute(text(f"DELETE FROM {vectors}")).rowcount
+                print(f"🗑️  Knowledge base svuotata ({deleted} chunk rimossi).")
+
+            contents = qualified(conn, "wiki_knowledge_contents")
+            if contents:
+                conn.execute(text(f"DELETE FROM {contents}"))
+
+            conn.commit()
+    finally:
+        engine.dispose()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Ingest Confluence wiki into knowledge base")
     parser.add_argument("--spaces", type=str, help="Comma-separated space keys (overrides env)")
@@ -216,6 +256,14 @@ if __name__ == "__main__":
         "--force",
         action="store_true",
         help="Re-embed every page even if its version is unchanged",
+    )
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help=(
+            "Svuota la knowledge base e ricostruisce tutto da zero "
+            "(rimuove anche i chunk di documenti che non esistono piu')"
+        ),
     )
     parser.add_argument(
         "--no-website",
@@ -232,6 +280,10 @@ if __name__ == "__main__":
         ),
     )
     args = parser.parse_args()
+
+    if args.reset:
+        clear_knowledge_base()
+        args.force = True
 
     if args.spaces:
         spaces = [s.strip() for s in args.spaces.split(",") if s.strip()]

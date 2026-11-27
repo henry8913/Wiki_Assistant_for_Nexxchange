@@ -205,10 +205,23 @@ docker compose up -d
 docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest
 ```
 
-Un solo comando addestra l'assistente su tutte le fonti. Alla riesecuzione aggiorna solo ciò che è cambiato. Per forzare la re-indicizzazione completa:
+Un solo comando addestra l'assistente su tutte le fonti.
+
+Ci sono **tre livelli**, a seconda di cosa ti serve:
+
+| Comando | Cosa fa | Quando usarlo |
+|---|---|---|
+| `run_ingest` | aggiorna **solo** i documenti nuovi o cambiati | uso quotidiano |
+| `run_ingest --force` | ri-embedda **tutti** i documenti esistenti | se sospetti che qualcosa non sia stato preso |
+| `run_ingest --reset` | **svuota** la knowledge base e ricostruisce **da zero** | quando vuoi la certezza assoluta |
+
+`--reset` è quello che serve per essere sicuri al 100%: elimina tutti i chunk (compresi
+quelli di pagine che nel frattempo sono state cancellate dal wiki) e li rigenera da capo.
+Le conversazioni salvate degli utenti non vengono toccate.
 
 ```bash
-docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --force
+# la formazione "pulita" da zero
+docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --reset
 ```
 
 L'applicazione sarà disponibile su `http://localhost:7777/chat`.
@@ -296,8 +309,11 @@ docker compose up --build -d
 # (aggiorna solo ciò che è cambiato)
 docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest
 
-# Ingestion forzata: re-indicizza tutto da zero
+# Ingestion forzata: re-indicizza tutto (i documenti rimossi dal wiki restano)
 docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --force
+
+# Ingestion da zero: svuota la knowledge base e la ricostruisce
+docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --reset
 
 # Solo Confluence + PDF, senza il sito aziendale
 docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --no-website
