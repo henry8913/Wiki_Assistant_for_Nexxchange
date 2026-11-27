@@ -45,6 +45,15 @@ def ensure_table() -> None:
                     )"""
                 )
             )
+            # colonne aggiunte dopo (retrocompatibile)
+            for column, ddl in (
+                ("status", "VARCHAR(16) DEFAULT 'open'"),
+                ("resolved_at", "DOUBLE PRECISION"),
+                ("resolved_lang", "VARCHAR(8)"),
+            ):
+                conn.execute(
+                    text(f"ALTER TABLE {name} ADD COLUMN IF NOT EXISTS {column} {ddl}")
+                )
             conn.commit()
     finally:
         engine.dispose()
@@ -86,39 +95,95 @@ def add_feedback(
         engine.dispose()
 
 
-def summary(limit: int = 20) -> dict:
+def set_status(feedback_id: int, resolved: bool, language: str = "") -> None:
     ensure_table()
     engine = create_engine(DATABASE_URL)
     try:
         with engine.connect() as conn:
             name = _table_name(conn)
-            rows = conn.execute(
-                text(
-                    f"SELECT rating, count(*) FROM {name} GROUP BY rating"
+            if resolved:
+                conn.execute(
+                    text(
+                        f"UPDATE {name} SET status = 'resolved', resolved_at = :ts, "
+                        f"resolved_lang = :lang WHERE id = :id"
+                    ),
+                    {"ts": time.time(), "lang": (language or "")[:8], "id": feedback_id},
                 )
+            else:
+                conn.execute(
+                    text(
+                        f"UPDATE {name} SET status = 'open', resolved_at = NULL, "
+                        f"resolved_lang = NULL WHERE id = :id"
+                    ),
+                    {"id": feedback_id},
+                )
+            conn.commit()
+    finally:
+        engine.dispose()
+
+
+def summary(limit: int = 100, status: str = "all", language: str = "all") -> dict:
+    """Riepilogo feedback, con filtri per stato e lingua."""
+    ensure_table()
+    engine = create_engine(DATABASE_URL)
+
+    where = ["rating = 'down'"]
+    params: dict = {"limit": limit}
+    if status in ("open", "resolved"):
+        if status == "open":
+            where.append("(status IS NULL OR status = 'open')")
+        else:
+            where.append("status = 'resolved'")
+    if language and language != "all":
+        where.append("language = :language")
+        params["language"] = language
+
+    try:
+        with engine.connect() as conn:
+            name = _table_name(conn)
+            rows = conn.execute(
+                text(f"SELECT rating, count(*) FROM {name} GROUP BY rating")
             ).fetchall()
             counts = {rating: int(total) for rating, total in rows}
 
+            open_count = conn.execute(
+                text(
+                    f"SELECT count(*) FROM {name} WHERE rating = 'down' "
+                    f"AND (status IS NULL OR status = 'open')"
+                )
+            ).scalar() or 0
+            resolved_count = conn.execute(
+                text(
+                    f"SELECT count(*) FROM {name} WHERE rating = 'down' AND status = 'resolved'"
+                )
+            ).scalar() or 0
+
             latest = conn.execute(
                 text(
-                    f"SELECT ts, rating, language, question, left(answer, 400), comment "
-                    f"FROM {name} WHERE rating = 'down' ORDER BY ts DESC LIMIT :limit"
+                    f"SELECT id, ts, language, question, answer, comment, status, resolved_lang "
+                    f"FROM {name} WHERE " + " AND ".join(where) +
+                    " ORDER BY ts DESC LIMIT :limit"
                 ),
-                {"limit": limit},
+                params,
             ).fetchall()
     finally:
         engine.dispose()
 
     return {
         "totals": counts,
+        "open": int(open_count),
+        "resolved": int(resolved_count),
         "latest_negative": [
             {
+                "id": row_id,
                 "ts": ts,
                 "language": lang,
                 "question": question,
                 "answer": answer,
                 "comment": comment,
+                "status": status_value or "open",
+                "resolved_lang": resolved_lang,
             }
-            for ts, _rating, lang, question, answer, comment in latest
+            for row_id, ts, lang, question, answer, comment, status_value, resolved_lang in latest
         ],
     }
