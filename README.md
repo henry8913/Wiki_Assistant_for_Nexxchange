@@ -362,7 +362,16 @@ Configurazione in Confluence: **Impostazioni spazio → Integrazioni → Webhook
 
 Stato del worker: `GET https://wiki-assistant.henrydev.it/hooks/status`
 
-### 2. Cron ogni 6 ore (rete di sicurezza)
+### 2. Poller sul server (nessuna configurazione)
+
+Il bot stesso, ogni **5 minuti**, chiede a Confluence se ci sono pagine modificate
+(usando le credenziali già nel `.env`, una sola chiamata API). Se trova modifiche
+lanciа la formazione, al massimo una ogni **30 minuti**.
+
+Quindi anche **senza webhook** l'assistente si aggiorna da solo entro ~30 minuti,
+senza cron esterni e senza toccare Confluence.
+
+### 3. Cron ogni 6 ore (rete di sicurezza)
 
 Se il webhook non parte (o non è configurato), il workflow `ingest.yml` rifà comunque
 la formazione ogni 6 ore. Puoi anche lanciarlo a mano dal tab **Actions → Nightly Wiki
@@ -371,7 +380,7 @@ Ingestion → Run workflow**.
 > Nota: GitHub disattiva i workflow schedulati dopo 60 giorni di inattività del
 > repository. In quel caso basta un push (o riattivarli dal tab Actions).
 
-### 3. Deploy dei PDF
+### 4. Deploy dei PDF
 
 Quando un commit contiene file in `wiki_update/`, il workflow di deploy lancia la
 formazione subito dopo aver riavviato il bot. Quindi basta committare il PDF.
@@ -380,8 +389,9 @@ formazione subito dopo aver riavviato il bot. Quindi basta committare il PDF.
 
 | Cosa cambia | Come viene rilevato | Quando |
 |---|---|---|
-| Pagina Confluence modificata/creata/cancellata | webhook | ~2 minuti |
-| Webhook perso / non configurato | cron | entro 6 ore |
+| Pagina Confluence modificata/creata | webhook (se configurato) | ~2 minuti |
+| Pagina Confluence modificata/creata | poller nel bot | ~5-30 minuti |
+| Pagina cancellata | cron / formazione completa | entro 6 ore |
 | PDF aggiunto in `wiki_update/` | commit → deploy | al push |
 | Tutto | comando manuale | quando vuoi |
 

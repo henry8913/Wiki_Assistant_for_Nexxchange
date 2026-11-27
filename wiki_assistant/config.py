@@ -78,6 +78,17 @@ DATABASE_URL: str = _env(
 PUBLIC_BASE_URL: str = _env("PUBLIC_BASE_URL", "https://wiki-assistant.henrydev.it")
 
 # ---------------------------------------------------------------------------
+# Aggiornamento automatico
+# ---------------------------------------------------------------------------
+# Ogni quanto il bot controlla se Confluence ha pagine modificate (secondi).
+POLL_INTERVAL_SECONDS: int = int(_env("POLL_INTERVAL_SECONDS", "300"))
+# Quante ore indietro guardare. Ampia di proposito: cosi' il fuso orario di
+# Confluence non puo' farci perdere una modifica.
+POLL_LOOKBACK_HOURS: int = int(_env("POLL_LOOKBACK_HOURS", "6"))
+# Distanza minima tra due formazioni automatiche (secondi).
+MIN_RUN_INTERVAL_SECONDS: int = int(_env("MIN_RUN_INTERVAL_SECONDS", "1800"))
+
+# ---------------------------------------------------------------------------
 # Webhook per l'aggiornamento automatico (Confluence)
 # ---------------------------------------------------------------------------
 # Token condiviso: va messo nell'URL del webhook configurato in Confluence.

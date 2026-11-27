@@ -1,6 +1,7 @@
-from pathlib import Path
+import asyncio
 import hashlib
 import re
+from pathlib import Path
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -13,6 +14,7 @@ from wiki_assistant.agent import get_agent
 from wiki_assistant.config import APP_ENV, HOST, PORT, WEBHOOK_SECRET
 from wiki_assistant.db import session_db
 from wiki_assistant.knowledge import get_wiki_knowledge
+from wiki_assistant.poller import poll_loop
 from wiki_assistant.webhooks import notify as notify_confluence_event
 from wiki_assistant.webhooks import status as webhook_status
 
@@ -125,6 +127,12 @@ async def user_language_middleware(request: Request, call_next):
     if language:
         request.state.dependencies = {"language": language}
     return await call_next(request)
+
+
+@app.on_event("startup")
+async def _start_poller():
+    """Controlla Confluence periodicamente e lancia la formazione se cambia qualcosa."""
+    asyncio.create_task(poll_loop())
 
 
 app.add_middleware(
