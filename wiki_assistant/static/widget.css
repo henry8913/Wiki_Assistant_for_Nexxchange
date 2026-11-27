@@ -131,3 +131,8 @@ body{font-family:Montserrat,Helvetica,Arial,sans-serif;color:#323232;margin:0;pa
 @media(max-width:480px){.msg{max-width:92%}.messages{padding:20px 12px calc(16px + env(safe-area-inset-bottom,0px))}.input-area,.error-msg{padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:480px){#ws-chat{width:100vw;height:100dvh;bottom:0;right:0;border-radius:0;max-height:100dvh;transform:none;opacity:1}#ws-btn{bottom:16px;right:16px;width:52px;height:52px}#ws-body{padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}#ws-inp{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
 @media(min-width:481px)and (max-width:768px){#ws-chat{width:90vw;right:5vw}}
+
+/* Selettore lingua */
+#ws-lang,.header-lang{background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:8px;padding:6px 8px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 4px center;background-size:9px;padding-right:18px;transition:background-color .2s}
+#ws-lang:hover,.header-lang:hover{background-color:rgba(255,255,255,.2)}
+#ws-lang option,.header-lang option{background:#323232;color:#fff}

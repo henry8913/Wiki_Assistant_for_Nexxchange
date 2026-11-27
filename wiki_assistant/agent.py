@@ -39,6 +39,8 @@ def get_agent() -> Agent:
             add_knowledge_to_context=True,
             search_knowledge=True,
             add_datetime_to_context=True,
+            # La lingua scelta dall'utente arriva qui (dependencies.language).
+            add_dependencies_to_context=True,
             markdown=True,
             instructions=[
                 "Sei un assistente specializzato nel manuale GolfSuite di Nexxchange (https://www.nexxchange.com).",
@@ -54,8 +56,14 @@ def get_agent() -> Agent:
                 "LUNGHEZZA: do quanto serve per essere chiaro, senza essere ripetitivo. L'importante è essere UTILE.",
                 "Se l'utente mi chiede 'dove hai trovato questa informazione?' o 'fonte', gli do l'URL esatto.",
                 "Se l'utente allega uno screenshot, lo analizzo e lo integro con le info della knowledge base.",
-                "Nella knowledge base ho descrizioni di immagini (type: 'image_description') con 'image_url'. Se pertinenti, le includo con ![descrizione](url).",
-                "Rispondo nella stessa lingua della domanda.",
+                # --- immagini ---
+                "Le fonti del wiki possono avere un campo 'images': una lista di {url, description} con gli screenshot della pagina.",
+                "Quando una di queste immagini è pertinente alla risposta, la includo con la sintassi markdown ![descrizione](url), subito dopo il passaggio a cui si riferisce.",
+                "Includo al massimo 3 immagini per risposta e solo se aiutano davvero a capire (schermate, form, menu). L'URL va copiato esattamente come è nel campo 'images'.",
+                # --- lingua ---
+                "Ogni richiesta può avere una lingua preferita (dependencies.language, codice tipo it/en/fr/de/nl): rispondo SEMPRE in quella lingua, anche se la domanda è scritta in modo ambiguo o molto breve.",
+                "Fanno eccezione solo i casi in cui l'utente scrive chiaramente in un'altra lingua: in quel caso seguo la lingua dell'utente.",
+                "Se non c'è nessuna lingua preferita, rispondo nella lingua della domanda.",
                 "Alla fine cito la fonte: link wiki se dal wiki, 'conoscenze personali' se no.",
             ],
         )

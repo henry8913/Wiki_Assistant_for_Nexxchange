@@ -12,6 +12,108 @@
   function safeSet(key, val) { try { localStorage.setItem(key, val); return true; } catch (e) { return false; } }
   function safeRemove(key) { try { localStorage.removeItem(key); } catch (e) {} }
 
+  // ---------------------------------------------------------------------
+  // Lingua: default dal browser, modificabile dall'utente e memorizzata.
+  // ---------------------------------------------------------------------
+  var LANGS = ['it', 'en', 'fr', 'de', 'nl'];
+  var I18N = {
+    it: {
+      welcome: 'Ciao! Sono Wiki Assistant di GolfSuite. Come posso aiutarti oggi?',
+      placeholder: 'Scrivi una domanda...',
+      typing: 'Sto scrivendo...',
+      newChat: '+ Nuova chat',
+      copy: 'Copia',
+      copied: 'Copiato!',
+      error: 'Errore di connessione. Riprova.',
+      empty: 'Scusa, non ho trovato informazioni. Prova a riformulare.'
+    },
+    en: {
+      welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
+      placeholder: 'Ask a question...',
+      typing: 'Typing...',
+      newChat: '+ New chat',
+      copy: 'Copy',
+      copied: 'Copied!',
+      error: 'Connection error. Please try again.',
+      empty: "Sorry, I couldn't find that. Try rephrasing."
+    },
+    fr: {
+      welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
+      placeholder: 'Posez une question...',
+      typing: "En train d'écrire...",
+      newChat: '+ Nouvelle discussion',
+      copy: 'Copier',
+      copied: 'Copié !',
+      error: 'Erreur de connexion. Réessayez.',
+      empty: "Désolé, je n'ai rien trouvé. Essayez de reformuler."
+    },
+    de: {
+      welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
+      placeholder: 'Stellen Sie eine Frage...',
+      typing: 'Schreibe...',
+      newChat: '+ Neuer Chat',
+      copy: 'Kopieren',
+      copied: 'Kopiert!',
+      error: 'Verbindungsfehler. Bitte erneut versuchen.',
+      empty: 'Entschuldigung, ich habe nichts gefunden. Bitte umformulieren.'
+    },
+    nl: {
+      welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
+      placeholder: 'Stel een vraag...',
+      typing: 'Bezig met typen...',
+      newChat: '+ Nieuwe chat',
+      copy: 'Kopiëren',
+      copied: 'Gekopieerd!',
+      error: 'Verbindingsfout. Probeer het opnieuw.',
+      empty: 'Sorry, ik heb niets gevonden. Probeer het anders te formuleren.'
+    }
+  };
+
+  function detectLang() {
+    var stored = '';
+    try { stored = localStorage.getItem('ws_lang') || ''; } catch (e) {}
+    if (I18N[stored]) return stored;
+    var nav = (navigator.language || 'it').toLowerCase().slice(0, 2);
+    return I18N[nav] ? nav : 'it';
+  }
+
+  var Lang = detectLang();
+
+  function T(key) {
+    return (I18N[Lang] || I18N.it)[key];
+  }
+
+  function welcomeHtml() {
+    return '<div class="m bot">' + T('welcome') + '</div>';
+  }
+
+  function applyLang(code) {
+    Lang = I18N[code] ? code : 'it';
+    safeSet('ws_lang', Lang);
+
+    var inp = document.getElementById('ws-inp-field');
+    if (inp) inp.placeholder = T('placeholder');
+
+    var typing = document.querySelector('#ws-typing .t');
+    if (typing) typing.textContent = T('typing');
+
+    var nb = document.getElementById('ws-new-btn');
+    if (nb) nb.textContent = T('newChat');
+
+    var sel = document.getElementById('ws-lang');
+    if (sel) sel.value = Lang;
+
+    // se la conversazione è ancora vuota, traduci anche il messaggio di benvenuto
+    var body = document.getElementById('ws-body');
+    if (body && !Store.getCurId() && body.children.length === 1) {
+      var only = body.firstElementChild;
+      if (only && only.classList.contains('m') && only.classList.contains('bot')) {
+        body.innerHTML = welcomeHtml();
+      }
+    }
+  }
+
+
   var Store = {
     getAll: function () { try { return JSON.parse(localStorage.getItem(STORAGE_SESSIONS)) || []; } catch (e) { return []; } },
     saveAll: function (l) { safeSet(STORAGE_SESSIONS, JSON.stringify(l)); },
@@ -53,6 +155,7 @@
 
   function initFullPage() {
     bindEvents('full');
+    applyLang(Lang);
     loadSessionFromStorage();
   }
 
@@ -64,16 +167,20 @@
       '<button id="ws-btn" aria-label="Apri assistente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>' +
       '<div id="ws-chat">' +
       '<div id="ws-hdr"><div id="ws-hdr-i"><span id="ws-hdr-t">Wiki Assistant</span><span id="ws-hdr-s">Nexxchange</span></div>' +
+      '<select id="ws-lang" aria-label="Language">' +
+      LANGS.map(function (l) { return '<option value="' + l + '">' + l.toUpperCase() + '</option>'; }).join('') +
+      '</select>' +
       '<button id="ws-hdr-btn" aria-label="Sessioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></button>' +
       '<button id="ws-close-btn" aria-label="Chiudi" style="background:rgba(255,255,255,.12);border:none;color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px">&times;</button></div>' +
       '<div id="ws-panel"><button id="ws-new-btn">+ Nuova chat</button><div id="ws-sess-list"></div></div>' +
-      '<div id="ws-body"><div class="m bot">Ciao! Sono Wiki Assistant di GolfSuite. Come posso aiutarti oggi?</div></div>' +
+      '<div id="ws-body">' + welcomeHtml() + '</div>' +
       '<div id="ws-typing"><span class="d"></span><span class="d"></span><span class="d"></span><span class="t">Sto scrivendo...</span></div>' +
       '<div id="ws-err"></div>' +
       '<div id="ws-inp"><input id="ws-inp-field" type="text" placeholder="Scrivi una domanda..." autocomplete="off"><button id="ws-send-btn" aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button></div>' +
       '</div>';
     document.body.appendChild(w);
     bindEvents('widget');
+    applyLang(Lang);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('ws-chat').classList.contains('open')) closeChat(); });
     document.addEventListener('click', function (e) { var chat = document.getElementById('ws-chat'), btn = document.getElementById('ws-btn'); if (chat.classList.contains('open') && !chat.contains(e.target) && e.target !== btn && !btn.contains(e.target)) closeChat(); });
   }
@@ -83,6 +190,10 @@
     document.getElementById('ws-send-btn').addEventListener('click', send);
     document.getElementById('ws-new-btn').addEventListener('click', function (e) { e.stopPropagation(); newChat(); });
     document.getElementById('ws-hdr-btn').addEventListener('click', function (e) { e.stopPropagation(); togglePanel(); });
+    var langSelect = document.getElementById('ws-lang');
+    if (langSelect) {
+      langSelect.addEventListener('change', function () { applyLang(this.value); });
+    }
     if (mode === 'widget') {
       document.getElementById('ws-btn').addEventListener('click', toggle);
       document.getElementById('ws-close-btn').addEventListener('click', toggle);
@@ -171,7 +282,7 @@
 
   function newChat() {
     Store.setCurId('');
-    document.getElementById('ws-body').innerHTML = '<div class="m bot">Ciao! Sono Wiki Assistant di GolfSuite. Come posso aiutarti oggi?</div>';
+    document.getElementById('ws-body').innerHTML = welcomeHtml();
     document.getElementById('ws-panel').classList.remove('open'); panelsOpen = false;
     renderSessions();
     document.getElementById('ws-inp-field').focus();
@@ -181,7 +292,7 @@
     Store.setCurId(id);
     var msgs = Store.getConv(id), body = document.getElementById('ws-body');
     body.innerHTML = '';
-    if (msgs.length === 0) body.innerHTML = '<div class="m bot">Ciao! Sono Wiki Assistant di GolfSuite. Come posso aiutarti oggi?</div>';
+    if (msgs.length === 0) body.innerHTML = welcomeHtml();
     else {
       for (var i = 0; i < msgs.length; i++) {
         body.appendChild(renderMsg(msgs[i].role, msgs[i].text, msgs[i].ts));
@@ -218,16 +329,16 @@
     blocks.forEach(function (pre) {
       var btn = document.createElement('button');
       btn.className = 'copy-btn';
-      btn.textContent = 'Copia';
+      btn.textContent = T('copy');
       pre.style.position = 'relative';
       pre.appendChild(btn);
       btn.addEventListener('click', function () {
         var code = pre.querySelector('code');
         if (!code) return;
         navigator.clipboard.writeText(code.textContent).then(function () {
-          btn.textContent = 'Copiato!';
+          btn.textContent = T('copied');
           btn.classList.add('copied');
-          setTimeout(function () { btn.textContent = 'Copia'; btn.classList.remove('copied'); }, 2000);
+          setTimeout(function () { btn.textContent = T('copy'); btn.classList.remove('copied'); }, 2000);
         });
       });
     });
@@ -253,6 +364,7 @@
       var xhr = new XMLHttpRequest();
       xhr.open('POST', BASE_URL + '/agents/' + AGENT_ID + '/runs', true);
       xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+      xhr.setRequestHeader('x-user-language', Lang);
 
       var acc = '';          // testo dell'assistente accumulato dai delta
       var seen = 0;          // caratteri già letti da xhr.responseText
@@ -346,19 +458,19 @@
               renderSessions();
             }
           } else if (!botDiv) {
-            addMsg('Scusa, non ho trovato informazioni. Prova a riformulare.', 'bot', Date.now());
+            addMsg(T('empty'), 'bot', Date.now());
           }
         } else if (retries < MAX_RETRIES) {
           retries++; setTimeout(attempt, RETRY_DELAY);
         } else {
           showTyping(false);
-          showError('Errore di connessione. Riprova.');
+          showError(T('error'));
         }
       };
 
       xhr.onerror = function () {
         if (retries < MAX_RETRIES) { retries++; setTimeout(attempt, RETRY_DELAY); }
-        else { showTyping(false); showError('Errore di connessione. Riprova.'); }
+        else { showTyping(false); showError(T('error')); }
       };
 
       var params = 'message=' + encodeURIComponent(text);

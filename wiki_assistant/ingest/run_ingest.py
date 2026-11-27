@@ -15,9 +15,18 @@ from wiki_assistant.knowledge import get_wiki_knowledge
 
 IMAGES_DIR = Path("data/images")
 MAX_VISION_WORKERS = 8
-# Some pages collect hundreds of screenshots: describing all of them is slow
-# and adds noise. The biggest images are the ones that carry information.
-MAX_IMAGES_PER_PAGE = 12
+# Le immagini vengono allegate al chunk della pagina (URL + descrizione): sono
+# poche e servono a mostrarle insieme alla risposta.
+MAX_IMAGES_PER_PAGE = 3
+
+
+def _served_image_url(image_path: Path) -> str:
+    """Public URL of a downloaded wiki image (served by the /wiki-images mount)."""
+    try:
+        relative = image_path.relative_to(IMAGES_DIR)
+    except ValueError:
+        return ""
+    return "/wiki-images/" + relative.as_posix()
 
 
 def _describe_safe(image_path: Path) -> str:
@@ -39,18 +48,22 @@ def _build_anchor_url(page: WikiPage, heading_id: str) -> str:
     return f"{page.source_url}#{heading_id}"
 
 
-def _chunk_and_insert(page: WikiPage, text: str):
+def _chunk_and_insert(page: WikiPage, text: str, images: list[dict] | None = None):
     kb = get_wiki_knowledge()
+    metadata = {
+        "source_url": page.source_url,
+        "page_id": page.id,
+        "space_key": page.space_key,
+        "title": page.title,
+        "version": page.version,
+    }
+    if images:
+        metadata["images"] = images
+
     kb.insert(
         name=page.title,
         text_content=text,
-        metadata={
-            "source_url": page.source_url,
-            "page_id": page.id,
-            "space_key": page.space_key,
-            "title": page.title,
-            "version": page.version,
-        },
+        metadata=metadata,
         skip_if_exists=True,
     )
 
@@ -82,27 +95,10 @@ def _delete_page_vectors(kb, page_id: str):
         print(f"  (delete error: {exc})")
 
 
-def _has_image_descriptions(kb, page_id: str) -> bool:
-    """True if the page already has at least one image description stored."""
-    from sqlalchemy import func, select
-
-    table = kb.vector_db.table
-    try:
-        with kb.vector_db.Session() as sess:
-            count = sess.execute(
-                select(func.count())
-                .select_from(table)
-                .where(table.c.meta_data.contains({"page_id": page_id, "type": "image_description"}))
-            ).scalar()
-        return bool(count)
-    except Exception:
-        return True
-
-
 def ingest_all(
     pages_by_space: dict[str, list[WikiPage]],
     force: bool = False,
-    with_images: bool = False,
+    with_images: bool = True,
 ):
     total = sum(len(pages) for pages in pages_by_space.values())
     processed = 0
@@ -127,19 +123,9 @@ def ingest_all(
                 if not force and stored_version is not None:
                     try:
                         if int(stored_version) >= int(page.version):
-                            # The page is unchanged, but it may still be missing
-                            # the descriptions of its images: in that case the
-                            # page is processed again (the text is not duplicated).
-                            if (
-                                with_images
-                                and page.image_urls
-                                and not _has_image_descriptions(kb, page.id)
-                            ):
-                                print("(immagini mancanti, rigenero)")
-                            else:
-                                print("up to date")
-                                skipped += 1
-                                continue
+                            print("up to date")
+                            skipped += 1
+                            continue
                         page_changed = True
                     except (TypeError, ValueError):
                         page_changed = True
@@ -156,45 +142,38 @@ def ingest_all(
                     print("skipped (empty)")
                     continue
 
-                t0 = time.time()
-                _chunk_and_insert(page, text)
-                timings["insert"] = time.time() - t0
-
-                images_dir = IMAGES_DIR
-                image_paths = []
+                # Raccolgo le immagini piu' grandi della pagina e le descrivo:
+                # finiscono nei metadati del chunk, non come chunk separati.
+                images_meta: list[dict] = []
                 if with_images and page.image_urls:
-                    image_paths = download_page_images(crawler, page, images_dir)
+                    t0 = time.time()
+                    image_paths = download_page_images(crawler, page, IMAGES_DIR)
                     timings["img_download"] = time.time() - t0
 
-                if image_paths:
-                    # keep the biggest images of the page
                     image_paths.sort(key=lambda item: item[0].stat().st_size, reverse=True)
                     image_paths = image_paths[:MAX_IMAGES_PER_PAGE]
 
-                    t0 = time.time()
-                    # The vision calls are the slowest step: run them in parallel.
-                    with ThreadPoolExecutor(max_workers=MAX_VISION_WORKERS) as pool:
-                        descriptions = list(
-                            pool.map(lambda item: _describe_safe(item[0]), image_paths)
-                        )
-                    timings["vision"] = time.time() - t0
+                    if image_paths:
+                        t0 = time.time()
+                        with ThreadPoolExecutor(max_workers=MAX_VISION_WORKERS) as pool:
+                            descriptions = list(
+                                pool.map(lambda item: _describe_safe(item[0]), image_paths)
+                            )
+                        timings["vision"] = time.time() - t0
 
-                    for (img_path, original_url), description in zip(image_paths, descriptions):
-                        if not description:
-                            continue
-                        kb.insert(
-                            name=f"{page.title} — {img_path.name}",
-                            text_content=description,
-                            metadata={
-                                "source_url": page.source_url,
-                                "page_id": page.id,
-                                "image_url": original_url,
-                                "type": "image_description",
-                                "page_title": page.title,
-                                "version": page.version,
-                            },
-                            skip_if_exists=True,
-                        )
+                        for (img_path, _original_url), description in zip(image_paths, descriptions):
+                            if not description:
+                                continue
+                            images_meta.append(
+                                {
+                                    "url": _served_image_url(img_path),
+                                    "description": description,
+                                }
+                            )
+
+                t0 = time.time()
+                _chunk_and_insert(page, text, images=images_meta)
+                timings["insert"] = time.time() - t0
 
                 updated += 1
                 print("ok" + (" (updated)" if stored_version is not None else ""))
@@ -272,13 +251,9 @@ if __name__ == "__main__":
         help="Skip the Nexxchange website crawl (only Confluence + local PDFs)",
     )
     parser.add_argument(
-        "--with-images",
+        "--no-images",
         action="store_true",
-        help=(
-            "Also describe the images of the wiki with a vision model. "
-            "Slower and it adds many generic chunks that can weaken retrieval, "
-            "so it is off by default."
-        ),
+        help="Non descrivere le immagini del wiki (piu' veloce, risposte senza immagini)",
     )
     args = parser.parse_args()
 
@@ -294,7 +269,7 @@ if __name__ == "__main__":
     crawler = ConfluenceCrawler(spaces=spaces)
     try:
         pages_by_space = crawler.get_all_pages_for_all_spaces()
-        ingest_all(pages_by_space, force=args.force, with_images=args.with_images)
+        ingest_all(pages_by_space, force=args.force, with_images=not args.no_images)
 
         # Clean up chunks of pages that no longer exist. Only on a full crawl:
         # a partial run (--spaces) must not delete the other spaces.

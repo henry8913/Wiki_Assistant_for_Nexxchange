@@ -68,6 +68,30 @@ img_dir = Path(__file__).parent.parent / "IMG"
 if img_dir.exists():
     app.mount("/img", StaticFiles(directory=str(img_dir)), name="img")
 
+# Immagini scaricate dal wiki: servite pubblicamente così le risposte possono
+# mostrarle senza che l'utente debba essere loggato su Confluence.
+wiki_images_dir = Path("data/images")
+if wiki_images_dir.exists():
+    app.mount(
+        "/wiki-images",
+        StaticFiles(directory=str(wiki_images_dir)),
+        name="wiki-images",
+    )
+
+
+@app.middleware("http")
+async def user_language_middleware(request: Request, call_next):
+    """Porta la lingua scelta dall'utente (o del browser) fino all'agente.
+
+    Il widget manda l'header `x-user-language` (es. "fr"); AgentOS lo legge da
+    request.state.dependencies e lo inietta nel contesto dell'agente.
+    """
+    language = (request.headers.get("x-user-language") or "").strip().lower()[:5]
+    if language:
+        request.state.dependencies = {"language": language}
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
