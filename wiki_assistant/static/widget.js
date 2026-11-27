@@ -26,7 +26,12 @@
       copied: 'Copiato!',
       error: 'Errore di connessione. Riprova.',
       empty: 'Scusa, non ho trovato informazioni. Prova a riformulare.',
-      updated: '📚 Wiki aggiornato: le nuove informazioni sono già attive'
+      updated: '📚 Wiki aggiornato: le nuove informazioni sono già attive',
+      news: 'Note di rilascio',
+      newsEmpty: 'Nessun aggiornamento recente.',
+      newsAdded: 'nuova',
+      newsUpdated: 'aggiornata',
+      newsRemoved: 'rimossa'
     },
     en: {
       welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
@@ -37,7 +42,12 @@
       copied: 'Copied!',
       error: 'Connection error. Please try again.',
       empty: "Sorry, I couldn't find that. Try rephrasing.",
-      updated: "📚 Wiki updated: the new information is already live"
+      updated: "📚 Wiki updated: the new information is already live",
+      news: "Release notes",
+      newsEmpty: "No recent updates.",
+      newsAdded: "new",
+      newsUpdated: "updated",
+      newsRemoved: "removed"
     },
     fr: {
       welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
@@ -48,7 +58,12 @@
       copied: 'Copié !',
       error: 'Erreur de connexion. Réessayez.',
       empty: "Désolé, je n'ai rien trouvé. Essayez de reformuler.",
-      updated: "📚 Wiki mis à jour : les nouvelles informations sont déjà actives"
+      updated: "📚 Wiki mis à jour : les nouvelles informations sont déjà actives",
+      news: "Notes de version",
+      newsEmpty: "Aucune mise à jour récente.",
+      newsAdded: "nouvelle",
+      newsUpdated: "mise à jour",
+      newsRemoved: "supprimée"
     },
     de: {
       welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
@@ -59,7 +74,12 @@
       copied: 'Kopiert!',
       error: 'Verbindungsfehler. Bitte erneut versuchen.',
       empty: 'Entschuldigung, ich habe nichts gefunden. Bitte umformulieren.',
-      updated: '📚 Wiki aktualisiert: die neuen Informationen sind bereits aktiv'
+      updated: '📚 Wiki aktualisiert: die neuen Informationen sind bereits aktiv',
+      news: 'Versionshinweise',
+      newsEmpty: 'Keine neuen Updates.',
+      newsAdded: 'neu',
+      newsUpdated: 'aktualisiert',
+      newsRemoved: 'entfernt'
     },
     nl: {
       welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
@@ -70,7 +90,12 @@
       copied: 'Gekopieerd!',
       error: 'Verbindingsfout. Probeer het opnieuw.',
       empty: 'Sorry, ik heb niets gevonden. Probeer het anders te formuleren.',
-      updated: '📚 Wiki bijgewerkt: de nieuwe informatie is al actief'
+      updated: '📚 Wiki bijgewerkt: de nieuwe informatie is al actief',
+      news: 'Release notes',
+      newsEmpty: 'Geen recente updates.',
+      newsAdded: 'nieuw',
+      newsUpdated: 'bijgewerkt',
+      newsRemoved: 'verwijderd'
     }
   };
 
@@ -107,6 +132,8 @@
 
     var sel = document.getElementById('ws-lang');
     if (sel) sel.value = Lang;
+
+    if (document.getElementById('ws-news')) renderNews();
 
     // se la conversazione è ancora vuota, traduci anche il messaggio di benvenuto
     var body = document.getElementById('ws-body');
@@ -174,6 +201,7 @@
       '<button id="ws-btn" aria-label="Apri assistente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>' +
       '<div id="ws-chat">' +
       '<div id="ws-hdr"><div id="ws-hdr-i"><span id="ws-hdr-t">Wiki Assistant</span><span id="ws-hdr-s">Nexxchange</span></div>' +
+      '<button id="ws-news-btn" aria-label="Novita"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="ws-news-badge"></span></button>' +
       '<select id="ws-lang" aria-label="Language">' +
       LANGS.map(function (l) { return '<option value="' + l + '">' + l.toUpperCase() + '</option>'; }).join('') +
       '</select>' +
@@ -198,6 +226,10 @@
     document.getElementById('ws-send-btn').addEventListener('click', send);
     document.getElementById('ws-new-btn').addEventListener('click', function (e) { e.stopPropagation(); newChat(); });
     document.getElementById('ws-hdr-btn').addEventListener('click', function (e) { e.stopPropagation(); togglePanel(); });
+    var newsBtn = document.getElementById('ws-news-btn');
+    if (newsBtn) newsBtn.addEventListener('click', function (e) { e.stopPropagation(); openNews(); });
+    var newsClose = document.getElementById('ws-news-close');
+    if (newsClose) newsClose.addEventListener('click', closeNews);
     var langSelect = document.getElementById('ws-lang');
     if (langSelect) {
       langSelect.addEventListener('change', function () { applyLang(this.value); });
@@ -501,7 +533,137 @@
 
   function showTyping(show) { loading = show; document.getElementById('ws-typing').style.display = show ? 'flex' : 'none'; document.getElementById('ws-send-btn').disabled = show; }
   function showError(msg) { var el = document.getElementById('ws-err'); el.textContent = msg; el.style.display = msg ? 'block' : 'none'; }
-  function showToast(text) {
+
+  // ---------------------------------------------------------------------
+  // Note di rilascio: cosa è cambiato nelle ultime formazioni
+  // ---------------------------------------------------------------------
+  var releasesCache = [];
+
+  function releaseDate(ts) {
+    try {
+      var locale = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', nl: 'nl-NL' }[Lang] || 'it-IT';
+      return new Date(ts * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) { return ''; }
+  }
+
+  function releaseItems(rel) {
+    var items = [];
+    (rel.added || []).forEach(function (x) { items.push({ kind: 'added', title: x.title, space: x.space, url: x.url }); });
+    (rel.updated || []).forEach(function (x) { items.push({ kind: 'updated', title: x.title, space: x.space, url: x.url }); });
+    (rel.removed || []).forEach(function (x) { items.push({ kind: 'removed', title: x.title, space: x.space, url: x.url }); });
+    (rel.pdfs || []).forEach(function (name) { items.push({ kind: 'added', title: name, space: 'PDF', url: '' }); });
+    if (rel.website) items.push({ kind: 'updated', title: 'nexxchange.com', space: 'WEB', url: 'https://www.nexxchange.com' });
+    return items;
+  }
+
+  function newsBadgeCount() {
+    var seen = Number(localStorage.getItem('ws_seen_release') || 0);
+    var count = 0;
+    for (var i = 0; i < releasesCache.length; i++) {
+      if (Number(releasesCache[i].ts) > seen) count++;
+      else break;
+    }
+    return count;
+  }
+
+  function updateNewsBadge() {
+    var badge = document.getElementById('ws-news-badge');
+    if (!badge) return;
+    var n = newsBadgeCount();
+    badge.textContent = n > 0 ? String(n) : '';
+    badge.style.display = n > 0 ? 'flex' : 'none';
+  }
+
+  function renderNews() {
+    ensureNewsOverlay();
+    var body = document.getElementById('ws-news-body');
+    var title = document.querySelector('#ws-news .ws-news-title');
+    if (title) title.textContent = T('news');
+    if (!body) return;
+
+    if (!releasesCache.length) {
+      body.innerHTML = '<div class="ws-news-empty">' + T('newsEmpty') + '</div>';
+      return;
+    }
+
+    var html = '';
+    releasesCache.forEach(function (rel) {
+      var items = releaseItems(rel);
+      if (!items.length) return;
+      html += '<div class="ws-rel">';
+      html += '<div class="ws-rel-head"><span class="ws-rel-date">' + releaseDate(rel.ts) + '</span>';
+      html += '<span class="ws-rel-count">' + items.length + '</span></div>';
+      html += '<ul class="ws-rel-list">';
+      items.forEach(function (it) {
+        var label = it.kind === 'added' ? T('newsAdded') : (it.kind === 'removed' ? T('newsRemoved') : T('newsUpdated'));
+        var link = it.url
+          ? '<a href="' + it.url + '" target="_blank" rel="noopener">' + escHtml(it.title) + '</a>'
+          : escHtml(it.title);
+        html += '<li class="ws-rel-item"><span class="ws-rel-kind ' + it.kind + '">' + label + '</span>';
+        html += '<span class="ws-rel-space">' + escHtml(it.space || '') + '</span> ' + link + '</li>';
+      });
+      html += '</ul></div>';
+    });
+    body.innerHTML = html;
+  }
+
+  function ensureNewsOverlay() {
+    if (document.getElementById('ws-news')) return;
+    var el = document.createElement('div');
+    el.id = 'ws-news';
+    el.innerHTML =
+      '<div class="ws-news-card">' +
+      '<div class="ws-news-head"><span class="ws-news-title">' + T('news') + '</span>' +
+      '<button id="ws-news-close" aria-label="Chiudi">&times;</button></div>' +
+      '<div class="ws-news-body" id="ws-news-body"></div>' +
+      '</div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) { if (e.target === el) closeNews(); });
+    document.getElementById('ws-news-close').addEventListener('click', closeNews);
+  }
+
+  function openNews() {
+    renderNews();
+    document.getElementById('ws-news').classList.add('open');
+    var latest = releasesCache.length ? Number(releasesCache[0].ts) : 0;
+    if (latest) safeSet('ws_seen_release', String(latest));
+    updateNewsBadge();
+  }
+
+  function closeNews() {
+    var el = document.getElementById('ws-news');
+    if (el) el.classList.remove('open');
+  }
+
+  function refreshNews(announce) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', BASE_URL + '/api/releases?limit=10', true);
+    xhr.onload = function () {
+      if (xhr.status !== 200) return;
+      try {
+        var data = JSON.parse(xhr.responseText) || {};
+        releasesCache = data.releases || [];
+      } catch (e) { return; }
+
+      updateNewsBadge();
+      if (document.getElementById('ws-news')) renderNews();
+      else if (announce) {
+        // avviso con i titoli di cosa è cambiato
+        if (releasesCache.length) {
+          var names = releaseItems(releasesCache[0]).map(function (i) { return i.title; });
+          var shown = names.slice(0, 2).join(', ');
+          var extra = names.length > 2 ? ' +' + (names.length - 2) : '';
+          showToast('📚 ' + shown + extra, openNews);
+          var latest = Number(releasesCache[0].ts);
+          if (latest) safeSet('ws_seen_release', String(latest));
+          updateNewsBadge();
+        }
+      }
+    };
+    xhr.send();
+  }
+
+  function showToast(text, onClick) {
     var el = document.getElementById('ws-toast');
     if (!el) {
       el = document.createElement('div');
@@ -509,9 +671,11 @@
       document.body.appendChild(el);
     }
     el.textContent = text;
+    el.onclick = onClick || null;
+    el.style.cursor = onClick ? 'pointer' : 'default';
     el.classList.add('show');
     clearTimeout(el._t);
-    el._t = setTimeout(function () { el.classList.remove('show'); }, 6000);
+    el._t = setTimeout(function () { el.classList.remove('show'); }, 8000);
   }
 
   // Ogni minuto chiede se è appena finita una formazione: se sì, avvisa.
@@ -529,13 +693,14 @@
           if (kbSeen === null) { kbSeen = done; return; }
           if (done > kbSeen) {
             kbSeen = done;
-            showToast(T('updated'));
+            refreshNews(true);
           }
         } catch (e) {}
       };
       xhr.send();
     }
     check();
+    refreshNews(false);
     setInterval(check, 60000);
   }
 

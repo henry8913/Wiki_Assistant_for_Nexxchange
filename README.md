@@ -385,6 +385,17 @@ Ingestion → Run workflow**.
 Quando un commit contiene file in `wiki_update/`, il workflow di deploy lancia la
 formazione subito dopo aver riavviato il bot. Quindi basta committare il PDF.
 
+### Note di rilascio (cosa è cambiato)
+
+Ogni formazione registra **cosa** è cambiato: pagine aggiunte, aggiornate e rimosse,
+PDF e sito. La UI le mostra:
+
+- **Badge sul campanello** in alto: quante formazioni con modifiche non hai ancora visto.
+- **Pannello "Note di rilascio"**: elenco per data con le pagine toccate, lo spazio
+  (GOLIT, GOLFR, GSN2, …) e il link diretto alla pagina Confluence.
+- **Avviso**: quando una formazione finisce mentre hai la chat aperta, compare
+  "📚 titolo pagina +N" e cliccandolo si apre l'elenco.
+
 ### L'assistente resta online
 
 La formazione gira in un **processo separato**: il bot continua a rispondere e le

@@ -105,6 +105,8 @@ def ingest_all(
     processed = 0
     updated = 0
     skipped = 0
+    added_items: list[dict] = []
+    updated_items: list[dict] = []
 
     for space_key, pages in pages_by_space.items():
         print(f"\nIngesting space: {space_key} ({len(pages)} pages)")
@@ -177,6 +179,15 @@ def ingest_all(
                 timings["insert"] = time.time() - t0
 
                 updated += 1
+                item = {
+                    "title": page.title,
+                    "space": page.space_key,
+                    "url": page.source_url,
+                }
+                if stored_version is None:
+                    added_items.append(item)
+                else:
+                    updated_items.append(item)
                 print("ok" + (" (updated)" if stored_version is not None else ""))
                 slow = {k: round(v, 1) for k, v in timings.items() if v > 1}
                 if slow:
@@ -188,6 +199,7 @@ def ingest_all(
         f"\nIngestion complete. {processed} pages processed "
         f"({updated} inserted/updated, {skipped} unchanged)."
     )
+    return {"added": added_items, "updated": updated_items}
 
 
 def _mark_done() -> None:
@@ -260,39 +272,63 @@ def _run(args) -> None:
         spaces = None
 
     crawler = ConfluenceCrawler(spaces=spaces)
+    page_changes = {"added": [], "updated": []}
+    removed_items: list[dict] = []
     try:
         pages_by_space = crawler.get_all_pages_for_all_spaces()
-        ingest_all(pages_by_space, force=args.force, with_images=not args.no_images)
+        page_changes = ingest_all(
+            pages_by_space, force=args.force, with_images=not args.no_images
+        ) or page_changes
 
         # Clean up chunks of pages that no longer exist. Only on a full crawl:
         # a partial run (--spaces) must not delete the other spaces.
         if not args.spaces:
             total_pages = sum(len(p) for p in pages_by_space.values())
             if total_pages:
-                removed = prune_orphan_pages(
+                removed_items = prune_orphan_pages(
                     valid_page_ids={
                         page.id for pages in pages_by_space.values() for page in pages
                     },
                     crawled_spaces=set(pages_by_space),
                     failed_spaces=crawler.failed_spaces,
                 )
-                if removed:
-                    print(f"🧹 Rimossi {removed} chunk di pagine non più nel wiki.")
+                if removed_items:
+                    print(f"🧹 Rimosse {len(removed_items)} pagine non più nel wiki.")
             else:
                 print("⚠️  Nessuna pagina trovata: salto la pulizia.")
     finally:
         crawler.close()
 
     # Local PDFs in wiki_update/ are always included in a full run.
-    ingest_local_pdfs(force=args.force)
+    pdf_changes = ingest_local_pdfs(force=args.force) or []
 
     # The company website is included too, unless this is a partial space run
     # or explicitly skipped.
+    website_changes = 0
     if not args.spaces and not args.no_website:
         try:
-            ingest_website(force=args.force)
+            website_changes = ingest_website(force=args.force) or 0
         except Exception as exc:
             print(f"⚠️  Website ingest saltato: {exc}")
+
+    # Note di rilascio: cosa è cambiato in questa formazione
+    from wiki_assistant.changelog import record_release
+
+    release = record_release(
+        added=page_changes.get("added"),
+        updated=page_changes.get("updated"),
+        removed=removed_items,
+        pdfs=pdf_changes,
+        website=website_changes,
+    )
+    if release:
+        total = (
+            len(release["added"])
+            + len(release["updated"])
+            + len(release["removed"])
+            + len(release["pdfs"])
+        )
+        print(f"📝 Release registrata: {total} modifiche.")
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ def prune_orphan_pages(
     valid_page_ids: set[str],
     crawled_spaces: set[str],
     failed_spaces: set[str],
-) -> int:
+) -> list[dict]:
     """Delete chunks of pages that no longer exist in Confluence.
 
     Only spaces that were crawled without errors are considered: if a space
@@ -48,30 +48,38 @@ def prune_orphan_pages(
     """
     safe_spaces = crawled_spaces - failed_spaces
     if not safe_spaces or not valid_page_ids:
-        return 0
+        return []
 
     engine = create_engine(DATABASE_URL)
     try:
         with engine.connect() as conn:
             table = _qualified_table(conn)
             if not table:
-                return 0
+                return []
 
             rows = conn.execute(
                 text(
                     f"SELECT DISTINCT meta_data->>'page_id' AS pid, "
-                    f"meta_data->>'space_key' AS sk FROM {table} "
+                    f"meta_data->>'space_key' AS sk, "
+                    f"meta_data->>'title' AS title, "
+                    f"meta_data->>'source_url' AS url FROM {table} "
                     f"WHERE meta_data->>'page_id' IS NOT NULL"
                 )
             ).fetchall()
 
-            orphans = [pid for pid, sk in rows if sk in safe_spaces and pid not in valid_page_ids]
+            orphans = []
+            for pid, space, title, url in rows:
+                if space in safe_spaces and pid not in valid_page_ids:
+                    orphans.append(
+                        {"pid": pid, "title": title or "Pagina", "space": space, "url": url or ""}
+                    )
             if not orphans:
-                return 0
+                return []
 
-            deleted = _delete_by_values(conn, table, "page_id", orphans)
+            deleted = _delete_by_values(conn, table, "page_id", [o["pid"] for o in orphans])
             conn.commit()
-            return deleted
+            print(f"🧹 Rimossi {deleted} chunk di {len(orphans)} pagine non più nel wiki.")
+            return [{"title": o["title"], "space": o["space"], "url": o["url"]} for o in orphans]
     finally:
         engine.dispose()
 

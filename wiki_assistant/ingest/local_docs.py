@@ -43,7 +43,7 @@ def _stored_hash(kb, source_file: str):
     return None
 
 
-def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> int:
+def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> list[str]:
     """Ingest every PDF in ``directory`` into the knowledge base.
 
     Files are tracked by name + content fingerprint, so:
@@ -54,7 +54,7 @@ def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> int
     directory = Path(directory)
     if not directory.exists():
         print(f"\n📂 Cartella '{directory}' non trovata — salto i PDF locali.")
-        return 0
+        return []
 
     pdfs = sorted(directory.glob("*.pdf"))
     print(f"\n=== PDF locali ({len(pdfs)} file in '{directory}') ===")
@@ -64,11 +64,12 @@ def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> int
 
     if not pdfs:
         print(f"📂 Nessun PDF in '{directory}'.")
-        return 0
+        return []
 
     kb = get_wiki_knowledge()
     inserted = 0
     skipped = 0
+    changed: list[str] = []
 
     for pdf in pdfs:
         source_file = pdf.name
@@ -106,9 +107,10 @@ def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> int
                 skip_if_exists=True,
             )
             inserted += 1
+            changed.append(source_file)
             print("ok")
         except Exception as exc:
             print(f"errore: {exc}")
 
     print(f"PDF locali: {inserted} aggiornati/inseriti, {skipped} invariati.")
-    return inserted
+    return changed

@@ -95,6 +95,13 @@ if static_dir.exists():
         notify_confluence_event(event_name)
         return JSONResponse({"ok": True, "queued": True, "event": event_name}, status_code=202)
 
+    @app.get("/api/releases")
+    async def releases_page(limit: int = 10):
+        """Note di rilascio: cosa è cambiato nelle ultime formazioni."""
+        from wiki_assistant.changelog import recent_releases
+
+        return JSONResponse({"releases": recent_releases(limit)})
+
     @app.get("/hooks/status")
     async def webhook_status_page():
         payload = webhook_status()
