@@ -10,6 +10,8 @@ import asyncio
 import sys
 import time
 
+from wiki_assistant.ingest_lock import acquire, release
+
 # Attesa dopo l'ultimo evento prima di partire.
 DEBOUNCE_SECONDS = 90
 
@@ -73,6 +75,10 @@ async def _worker() -> None:
 
 
 async def _run_ingestion() -> None:
+    if not acquire():
+        print("[webhook] formazione già in corso, salto", flush=True)
+        return
+
     _state["running"] = True
     _state["last_run_started"] = time.time()
     started = time.time()
@@ -114,3 +120,4 @@ async def _run_ingestion() -> None:
         _state["running"] = False
         _state["last_run_finished"] = time.time()
         _state["runs"] += 1
+        release()

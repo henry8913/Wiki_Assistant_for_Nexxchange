@@ -190,6 +190,16 @@ def ingest_all(
     )
 
 
+def _mark_done() -> None:
+    """Segna l'ora dell'ultima formazione completata (la usa la UI)."""
+    from wiki_assistant.ingest_lock import LOCK_FILE
+
+    try:
+        (LOCK_FILE.parent / ".last_ingest_done").write_text(str(__import__("time").time()))
+    except Exception:
+        pass
+
+
 def clear_knowledge_base() -> None:
     """Empty the knowledge base: vectors and content metadata.
 
@@ -230,34 +240,7 @@ def clear_knowledge_base() -> None:
         engine.dispose()
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Ingest Confluence wiki into knowledge base")
-    parser.add_argument("--spaces", type=str, help="Comma-separated space keys (overrides env)")
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Re-embed every page even if its version is unchanged",
-    )
-    parser.add_argument(
-        "--reset",
-        action="store_true",
-        help=(
-            "Svuota la knowledge base e ricostruisce tutto da zero "
-            "(rimuove anche i chunk di documenti che non esistono piu')"
-        ),
-    )
-    parser.add_argument(
-        "--no-website",
-        action="store_true",
-        help="Skip the Nexxchange website crawl (only Confluence + local PDFs)",
-    )
-    parser.add_argument(
-        "--no-images",
-        action="store_true",
-        help="Non descrivere le immagini del wiki (piu' veloce, risposte senza immagini)",
-    )
-    args = parser.parse_args()
-
+def _run(args) -> None:
     if args.reset:
         clear_knowledge_base()
         args.force = True
@@ -301,3 +284,45 @@ if __name__ == "__main__":
             ingest_website(force=args.force)
         except Exception as exc:
             print(f"⚠️  Website ingest saltato: {exc}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Ingest Confluence wiki into knowledge base")
+    parser.add_argument("--spaces", type=str, help="Comma-separated space keys (overrides env)")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-embed every page even if its version is unchanged",
+    )
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help=(
+            "Svuota la knowledge base e ricostruisce tutto da zero "
+            "(rimuove anche i chunk di documenti che non esistono piu')"
+        ),
+    )
+    parser.add_argument(
+        "--no-website",
+        action="store_true",
+        help="Skip the Nexxchange website crawl (only Confluence + local PDFs)",
+    )
+    parser.add_argument(
+        "--no-images",
+        action="store_true",
+        help="Non descrivere le immagini del wiki (piu' veloce, risposte senza immagini)",
+    )
+    args = parser.parse_args()
+
+    from wiki_assistant.ingest_lock import acquire, release
+
+    if not acquire():
+        print("⚠️  Un'altra formazione è in corso (poller o webhook). Riprova tra qualche minuto.")
+        raise SystemExit(1)
+
+    try:
+        _run(args)
+        _mark_done()
+    finally:
+        release()
+

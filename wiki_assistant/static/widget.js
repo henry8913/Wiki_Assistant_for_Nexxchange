@@ -25,7 +25,8 @@
       copy: 'Copia',
       copied: 'Copiato!',
       error: 'Errore di connessione. Riprova.',
-      empty: 'Scusa, non ho trovato informazioni. Prova a riformulare.'
+      empty: 'Scusa, non ho trovato informazioni. Prova a riformulare.',
+      updated: '📚 Wiki aggiornato: le nuove informazioni sono già attive'
     },
     en: {
       welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
@@ -35,7 +36,8 @@
       copy: 'Copy',
       copied: 'Copied!',
       error: 'Connection error. Please try again.',
-      empty: "Sorry, I couldn't find that. Try rephrasing."
+      empty: "Sorry, I couldn't find that. Try rephrasing.",
+      updated: "📚 Wiki updated: the new information is already live"
     },
     fr: {
       welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
@@ -45,7 +47,8 @@
       copy: 'Copier',
       copied: 'Copié !',
       error: 'Erreur de connexion. Réessayez.',
-      empty: "Désolé, je n'ai rien trouvé. Essayez de reformuler."
+      empty: "Désolé, je n'ai rien trouvé. Essayez de reformuler.",
+      updated: "📚 Wiki mis à jour : les nouvelles informations sont déjà actives"
     },
     de: {
       welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
@@ -55,7 +58,8 @@
       copy: 'Kopieren',
       copied: 'Kopiert!',
       error: 'Verbindungsfehler. Bitte erneut versuchen.',
-      empty: 'Entschuldigung, ich habe nichts gefunden. Bitte umformulieren.'
+      empty: 'Entschuldigung, ich habe nichts gefunden. Bitte umformulieren.',
+      updated: '📚 Wiki aktualisiert: die neuen Informationen sind bereits aktiv'
     },
     nl: {
       welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
@@ -65,7 +69,8 @@
       copy: 'Kopiëren',
       copied: 'Gekopieerd!',
       error: 'Verbindingsfout. Probeer het opnieuw.',
-      empty: 'Sorry, ik heb niets gevonden. Probeer het anders te formuleren.'
+      empty: 'Sorry, ik heb niets gevonden. Probeer het anders te formuleren.',
+      updated: '📚 Wiki bijgewerkt: de nieuwe informatie is al actief'
     }
   };
 
@@ -158,6 +163,7 @@
     bindEvents('full');
     applyLang(Lang);
     loadSessionFromStorage();
+    watchKnowledgeBase();
   }
 
   function initWidget() {
@@ -182,6 +188,7 @@
     document.body.appendChild(w);
     bindEvents('widget');
     applyLang(Lang);
+    watchKnowledgeBase();
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('ws-chat').classList.contains('open')) closeChat(); });
     document.addEventListener('click', function (e) { var chat = document.getElementById('ws-chat'), btn = document.getElementById('ws-btn'); if (chat.classList.contains('open') && !chat.contains(e.target) && e.target !== btn && !btn.contains(e.target)) closeChat(); });
   }
@@ -494,6 +501,44 @@
 
   function showTyping(show) { loading = show; document.getElementById('ws-typing').style.display = show ? 'flex' : 'none'; document.getElementById('ws-send-btn').disabled = show; }
   function showError(msg) { var el = document.getElementById('ws-err'); el.textContent = msg; el.style.display = msg ? 'block' : 'none'; }
+  function showToast(text) {
+    var el = document.getElementById('ws-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ws-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove('show'); }, 6000);
+  }
+
+  // Ogni minuto chiede se è appena finita una formazione: se sì, avvisa.
+  // Non serve ricaricare: la knowledge base è già aggiornata.
+  var kbSeen = null;
+  function watchKnowledgeBase() {
+    function check() {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', BASE_URL + '/hooks/status', true);
+      xhr.onload = function () {
+        if (xhr.status !== 200) return;
+        try {
+          var s = JSON.parse(xhr.responseText) || {};
+          var done = Number(s.last_ingest_done || 0);
+          if (kbSeen === null) { kbSeen = done; return; }
+          if (done > kbSeen) {
+            kbSeen = done;
+            showToast(T('updated'));
+          }
+        } catch (e) {}
+      };
+      xhr.send();
+    }
+    check();
+    setInterval(check, 60000);
+  }
+
   function escHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   function renderMarkdown(text) {

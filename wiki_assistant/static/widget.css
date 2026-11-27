@@ -136,3 +136,7 @@ body{font-family:Montserrat,Helvetica,Arial,sans-serif;color:#323232;margin:0;pa
 #ws-lang,.header-lang{background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:8px;padding:6px 8px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 4px center;background-size:9px;padding-right:18px;transition:background-color .2s}
 #ws-lang:hover,.header-lang:hover{background-color:rgba(255,255,255,.2)}
 #ws-lang option,.header-lang option{background:#323232;color:#fff}
+
+/* Avviso discreto: knowledge base aggiornata */
+#ws-toast{position:fixed;top:16px;left:50%;transform:translate(-50%,-140%);background:#323232;color:#fff;padding:10px 16px;border-radius:24px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:2147483000;transition:transform .3s ease;max-width:90vw;text-align:center}
+#ws-toast.show{transform:translate(-50%,0)}

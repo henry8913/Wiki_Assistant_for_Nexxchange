@@ -1,4 +1,3 @@
-import asyncio
 import hashlib
 import re
 from pathlib import Path
@@ -14,7 +13,6 @@ from wiki_assistant.agent import get_agent
 from wiki_assistant.config import APP_ENV, HOST, PORT, WEBHOOK_SECRET
 from wiki_assistant.db import session_db
 from wiki_assistant.knowledge import get_wiki_knowledge
-from wiki_assistant.poller import poll_loop
 from wiki_assistant.webhooks import notify as notify_confluence_event
 from wiki_assistant.webhooks import status as webhook_status
 
@@ -99,7 +97,14 @@ if static_dir.exists():
 
     @app.get("/hooks/status")
     async def webhook_status_page():
-        return JSONResponse(webhook_status())
+        payload = webhook_status()
+        try:
+            payload["last_ingest_done"] = float(
+                (Path("data") / ".last_ingest_done").read_text().strip()
+            )
+        except Exception:
+            payload["last_ingest_done"] = 0
+        return JSONResponse(payload)
 
 img_dir = Path(__file__).parent.parent / "IMG"
 if img_dir.exists():
@@ -127,12 +132,6 @@ async def user_language_middleware(request: Request, call_next):
     if language:
         request.state.dependencies = {"language": language}
     return await call_next(request)
-
-
-@app.on_event("startup")
-async def _start_poller():
-    """Controlla Confluence periodicamente e lancia la formazione se cambia qualcosa."""
-    asyncio.create_task(poll_loop())
 
 
 app.add_middleware(
