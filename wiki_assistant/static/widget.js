@@ -32,7 +32,8 @@
       newsAdded: 'nuova',
       newsUpdated: 'aggiornata',
       newsRemoved: 'rimossa',
-      newsLatest: 'Più recente'
+      newsLatest: 'Più recente',
+      voteThanks: 'Grazie per il feedback!'
     },
     en: {
       welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
@@ -49,7 +50,8 @@
       newsAdded: "new",
       newsUpdated: "updated",
       newsRemoved: "removed",
-      newsLatest: "Latest"
+      newsLatest: "Latest",
+      voteThanks: "Thanks for the feedback!"
     },
     fr: {
       welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
@@ -66,7 +68,8 @@
       newsAdded: "nouvelle",
       newsUpdated: "mise à jour",
       newsRemoved: "supprimée",
-      newsLatest: "Plus récent"
+      newsLatest: "Plus récent",
+      voteThanks: "Merci pour votre retour !"
     },
     de: {
       welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
@@ -83,7 +86,8 @@
       newsAdded: 'neu',
       newsUpdated: 'aktualisiert',
       newsRemoved: 'entfernt',
-      newsLatest: 'Neueste'
+      newsLatest: 'Neueste',
+      voteThanks: 'Danke für das Feedback!'
     },
     nl: {
       welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
@@ -100,7 +104,8 @@
       newsAdded: 'nieuw',
       newsUpdated: 'bijgewerkt',
       newsRemoved: 'verwijderd',
-      newsLatest: 'Nieuwste'
+      newsLatest: 'Nieuwste',
+      voteThanks: 'Bedankt voor je feedback!'
     }
   };
 
@@ -493,8 +498,10 @@
               botDiv.innerHTML = renderMarkdown(acc) + '<div class="m-t">' + formatTime(ts) + '</div>';
               addCopyButtons(botDiv);
               scrollToBottom();
+              addVoteButtons(botDiv, text, acc, sessionId);
             } else {
-              addMsg(acc, 'bot', ts);
+              var el = addMsg(acc, 'bot', ts);
+              addVoteButtons(el, text, acc, sessionId);
             }
             if (sessionId) {
               Store.setCurId(sessionId);
@@ -691,6 +698,53 @@
       }
     };
     xhr.send();
+  }
+
+  // Feedback 👍/👎 (solo raccolta: non modifica da sola la knowledge base)
+  function addVoteButtons(el, question, answer, sessionId) {
+    if (!el || el.querySelector('.ws-vote')) return;
+    var row = document.createElement('div');
+    row.className = 'ws-vote';
+
+    function vote(rating) {
+      if (row.classList.contains('done')) return;
+      row.classList.add('done');
+      try {
+        fetch(BASE_URL + '/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rating: rating,
+            session_id: sessionId || '',
+            language: Lang,
+            question: question || '',
+            answer: answer || ''
+          })
+        }).catch(function () {});
+      } catch (e) {}
+      var thanks = document.createElement('span');
+      thanks.className = 'ws-vote-thanks';
+      thanks.textContent = T('voteThanks');
+      row.appendChild(thanks);
+    }
+
+    var up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'ws-vote-btn';
+    up.textContent = '👍';
+    up.title = 'Utile';
+    up.addEventListener('click', function (e) { e.stopPropagation(); vote('up'); });
+
+    var down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'ws-vote-btn';
+    down.textContent = '👎';
+    down.title = 'Non utile';
+    down.addEventListener('click', function (e) { e.stopPropagation(); vote('down'); });
+
+    row.appendChild(up);
+    row.appendChild(down);
+    el.appendChild(row);
   }
 
   function showToast(text, onClick) {

@@ -95,6 +95,46 @@ if static_dir.exists():
         notify_confluence_event(event_name)
         return JSONResponse({"ok": True, "queued": True, "event": event_name}, status_code=202)
 
+    @app.post("/api/feedback")
+    async def feedback_endpoint(request: Request):
+        """👍/👎 su una risposta. Solo raccolta, nessun auto-apprendimento."""
+        from wiki_assistant.feedback import add_feedback
+
+        try:
+            payload = await request.json()
+        except Exception:
+            payload = {}
+
+        rating = str(payload.get("rating", "")).lower()
+        if rating not in ("up", "down"):
+            return JSONResponse({"ok": False, "error": "rating non valido"}, status_code=400)
+
+        try:
+            add_feedback(
+                rating=rating,
+                session_id=str(payload.get("session_id") or ""),
+                language=str(payload.get("language") or ""),
+                question=str(payload.get("question") or ""),
+                answer=str(payload.get("answer") or ""),
+                comment=str(payload.get("comment") or ""),
+            )
+        except Exception as exc:
+            print(f"[feedback] errore: {exc}", flush=True)
+            return JSONResponse({"ok": False, "error": "salvataggio non riuscito"}, status_code=500)
+
+        return JSONResponse({"ok": True})
+
+    @app.get("/api/feedback")
+    async def feedback_report(request: Request, limit: int = 20):
+        """Riepilogo feedback (protetto dal token)."""
+        from wiki_assistant.feedback import summary
+
+        token = request.query_params.get("token") or request.headers.get("x-webhook-token", "")
+        if not WEBHOOK_SECRET or token != WEBHOOK_SECRET:
+            return JSONResponse({"ok": False, "error": "token non valido"}, status_code=401)
+
+        return JSONResponse(summary(limit))
+
     @app.get("/api/releases")
     async def releases_page(limit: int = 10):
         """Note di rilascio: cosa è cambiato nelle ultime formazioni."""
