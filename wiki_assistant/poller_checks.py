@@ -14,6 +14,7 @@ from wiki_assistant.config import (
 )
 
 STATE_FILE = Path("data/.last_ingest")
+NEXT_FILE = Path("data/.next_ingest")
 
 
 def _base_url() -> str:
@@ -54,3 +55,18 @@ def recent_changes_count() -> int:
         )
         response.raise_for_status()
         return int(response.json().get("totalSize") or 0)
+
+
+def next_run_ts() -> float:
+    try:
+        return float(NEXT_FILE.read_text().strip())
+    except Exception:
+        return 0.0
+
+
+def save_next_run(ts: float) -> None:
+    try:
+        NEXT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        NEXT_FILE.write_text(str(ts))
+    except Exception:
+        pass

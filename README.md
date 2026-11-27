@@ -364,9 +364,10 @@ Stato del worker: `GET https://wiki-assistant.henrydev.it/hooks/status`
 
 ### 2. Poller sul server (nessuna configurazione)
 
-Il bot stesso, ogni **5 minuti**, chiede a Confluence se ci sono pagine modificate
-(usando le credenziali già nel `.env`, una sola chiamata API). Se trova modifiche
-lanciа la formazione, al massimo una ogni **30 minuti**.
+Il bot stesso chiede a Confluence se ci sono pagine modificate (usando le credenziali
+già nel `.env`, una sola chiamata API). Il controllo è **randomico**: il successivo
+è programmato tra **8 e 30 minuti**, così non è un pattern fisso. Se non trova nulla
+non registra nessuna release (niente righe vuote nelle note di rilascio).
 
 Quindi anche **senza webhook** l'assistente si aggiorna da solo entro ~30 minuti,
 senza cron esterni e senza toccare Confluence.
