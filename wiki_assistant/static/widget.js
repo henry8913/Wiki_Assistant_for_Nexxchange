@@ -569,6 +569,25 @@
     } catch (e) { return ''; }
   }
 
+  // Spazio Confluence -> lingua/bandierina: cosi' si capisce subito
+  // quale guida (e in che lingua) e' stata aggiornata.
+  var SPACE_LANG = {
+    GOLIT: { flag: '🇮🇹', label: 'Italiano' },
+    GOLFR: { flag: '🇫🇷', label: 'Francese' },
+    GSE: { flag: '🇬🇧', label: 'Inglese' },
+    GOL: { flag: '🇩🇪', label: 'Tedesco' },
+    GSN2: { flag: '🇳🇱', label: 'Olandese' },
+    GSN: { flag: '🇳🇱', label: 'Olandese' },
+    POR: { flag: '🇩🇪', label: 'Portal DE' },
+    POREN: { flag: '🇬🇧', label: 'Portal EN' },
+    PORFR: { flag: '🇫🇷', label: 'Portal FR' },
+    PORIT: { flag: '🇮🇹', label: 'Portal IT' },
+    PORNL: { flag: '🇳🇱', label: 'Portal NL' },
+    NA: { flag: '🧩', label: 'Nexxchange App' },
+    PDF: { flag: '📄', label: 'PDF' },
+    WEB: { flag: '🌐', label: 'Sito web' }
+  };
+
   function releaseItems(rel) {
     var items = [];
     (rel.added || []).forEach(function (x) { items.push({ kind: 'added', title: x.title, space: x.space, url: x.url }); });
@@ -632,9 +651,11 @@
         var link = it.url
           ? '<a href="' + it.url + '" target="_blank" rel="noopener">' + escHtml(it.title) + '</a>'
           : escHtml(it.title);
+        var lang = SPACE_LANG[(it.space || '').toUpperCase()] || { flag: '', label: it.space || '' };
         html += '<li class="ws-rel-item">';
         html += '<span class="ws-rel-kind ' + it.kind + '">' + label + '</span>';
-        html += '<span class="ws-rel-space">' + escHtml(it.space || '') + '</span>';
+        html += '<span class="ws-rel-space" title="' + escHtml(lang.label) + '">' +
+                (lang.flag ? lang.flag + ' ' : '') + escHtml(it.space || '') + '</span>';
         html += '<span class="ws-rel-title">' + link + '</span>';
         html += '</li>';
       });
