@@ -5,6 +5,7 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
+from wiki_assistant.config import PUBLIC_BASE_URL
 from wiki_assistant.ingest.confluence import ConfluenceCrawler, WikiPage
 from wiki_assistant.ingest.image_descriptor import describe_image
 from wiki_assistant.ingest.image_handler import download_page_images
@@ -26,7 +27,7 @@ def _served_image_url(image_path: Path) -> str:
         relative = image_path.relative_to(IMAGES_DIR)
     except ValueError:
         return ""
-    return "/wiki-images/" + relative.as_posix()
+    return f"{PUBLIC_BASE_URL.rstrip('/')}/wiki-images/" + relative.as_posix()
 
 
 def _describe_safe(image_path: Path) -> str:

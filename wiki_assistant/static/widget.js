@@ -498,6 +498,9 @@
 
   function renderMarkdown(text) {
     var html = escHtml(text)
+      // il modello a volte scrive //wiki-images/... : in HTML sarebbe un URL
+      // protocol-relative e l'immagine non si vedrebbe
+      .replace(/\]\(\/\//g, '](/')
       .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" loading="lazy">')

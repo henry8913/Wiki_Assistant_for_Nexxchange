@@ -74,6 +74,9 @@ DATABASE_URL: str = _env(
     "DATABASE_URL", "postgresql+psycopg://ai:ai@localhost:5532/ai"
 )
 
+# URL pubblico del servizio: serve a costruire link assoluti (immagini del wiki).
+PUBLIC_BASE_URL: str = _env("PUBLIC_BASE_URL", "https://wiki-assistant.henrydev.it")
+
 # ---------------------------------------------------------------------------
 # Webhook per l'aggiornamento automatico (Confluence)
 # ---------------------------------------------------------------------------
