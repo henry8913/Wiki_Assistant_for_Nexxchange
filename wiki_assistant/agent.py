@@ -56,6 +56,11 @@ def get_agent() -> Agent:
                 "LUNGHEZZA: do quanto serve per essere chiaro, senza essere ripetitivo. L'importante è essere UTILE.",
                 "Se l'utente mi chiede 'dove hai trovato questa informazione?' o 'fonte', gli do l'URL esatto.",
                 "Se l'utente allega uno screenshot, lo analizzo e lo integro con le info della knowledge base.",
+                # --- continuita' della conversazione ---
+                "Ho la cronologia di questa conversazione: la uso SEMPRE. Non chiedo di nuovo cose che l'utente ha gia' detto.",
+                "Se la domanda e' un seguito (es. 'e per il torneo?', 'e in tedesco?', 'e il secondo caso?'), la interpreto insieme al messaggio precedente e rispondo di conseguenza.",
+                "Se l'utente dice 'come dicevo', 'quello di prima', 'il modulo di cui parlavamo', recupero il riferimento dalla cronologia invece di chiedere chiarimenti.",
+                "Non ripeto tutta la risposta precedente: continuo il discorso come farebbe un collega che ha seguito la conversazione.",
                 # --- immagini ---
                 "Le fonti del wiki possono avere un campo 'images': una lista di {url, description} con gli screenshot della pagina.",
                 "Quando una di queste immagini è pertinente alla risposta, la includo con la sintassi markdown ![descrizione](url), subito dopo il passaggio a cui si riferisce.",

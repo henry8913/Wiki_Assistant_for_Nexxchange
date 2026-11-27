@@ -1,8 +1,8 @@
 """Pagina del pannello admin (HTML server-side)."""
 
-import json
 import re
 from html import escape
+from urllib.parse import urlencode
 
 GITHUB_URL = "https://github.com/henry8913/Wiki_Assistant_for_Nexxchange"
 
@@ -95,18 +95,201 @@ I18N = {
 
 def extract_wiki_link(answer: str) -> str:
     """Primo link a una pagina Confluence citato nella risposta."""
-    match = re.search(r"https?://[^\s)\]]*atlassian\.net/wiki/[^\s)\]]+", answer or "")
-    if match:
-        return match.group(0)
-    match = re.search(r"https?://[^\s)\]]+", answer or "")
-    return match.group(0) if match else ""
+    text = (answer or "").replace("&amp;", "&")
+    match = re.search(
+        r"https?://[^\s<>\"')]*atlassian\.net/wiki/[^\s<>\"')]+", text
+    )
+    if not match:
+        match = re.search(r"https?://[^\s<>\"')]+", text)
+    if not match:
+        return ""
+    # la punteggiatura a fine frase non fa parte dell'URL
+    return match.group(0).rstrip('.,;:!?)]}>\'"')
 
 
 def _lang(code: str) -> tuple[str, str]:
     return LANG_INFO.get((code or "")[:2], ("", (code or "?").upper()[:2]))
 
 
-def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) -> str:
+ADMIN_JS = r'''
+(function () {
+  'use strict';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var A = window.anime;
+  var doc = document.documentElement;
+  var items = document.querySelectorAll('article.item');
+
+  function reveal() { doc.classList.remove('anim-init'); }
+
+  // ---------- lingua (fade prima del reload) ----------
+  var langSelect = document.getElementById('ui-lang');
+  if (langSelect) {
+    langSelect.addEventListener('change', function () {
+      document.cookie = 'wa_admin_lang=' + this.value + ';path=/;max-age=31536000;samesite=lax';
+      if (A && A.animate && !reduce) {
+        A.animate('body', {
+          opacity: [1, 0], duration: 140, ease: 'inQuad',
+          onComplete: function () { location.reload(); }
+        });
+        setTimeout(function () { location.reload(); }, 600);
+      } else {
+        location.reload();
+      }
+    });
+  }
+
+  // ---------- ricerca: clear animato + scorciatoie ----------
+  var q = document.getElementById('q');
+  var clearBtn = document.getElementById('q-clear');
+  function syncClear() {
+    if (!q || !clearBtn) return;
+    var show = !!q.value;
+    var was = clearBtn.classList.contains('show');
+    clearBtn.classList.toggle('show', show);
+    if (show && !was && A && A.animate && !reduce) {
+      A.animate(clearBtn, { scale: [0.5, 1], opacity: [0, 1], duration: 260, ease: 'outBack(2)' });
+    }
+  }
+  if (q && clearBtn) {
+    syncClear();
+    q.addEventListener('input', syncClear);
+    clearBtn.addEventListener('click', function () {
+      q.value = '';
+      syncClear();
+      q.focus();
+    });
+    document.addEventListener('keydown', function (e) {
+      var tag = ((e.target && e.target.tagName) || '').toLowerCase();
+      var typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+      if (e.key === '/' && !typing) {
+        e.preventDefault();
+        q.focus();
+        q.select();
+      } else if (e.key === 'Escape' && document.activeElement === q && q.value) {
+        q.value = '';
+        syncClear();
+      }
+    });
+  }
+
+  // ---------- contesto risposta: apertura morbida ----------
+  document.querySelectorAll('details').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      var panel = d.querySelector('.a');
+      if (!panel) return;
+      if (d.open && A && A.animate && !reduce) {
+        A.animate(panel, { opacity: [0, 1], y: [-6, 0], duration: 280, ease: 'outCubic' });
+      }
+    });
+  });
+
+  // ---------- invio filtri / risoluzione: feedback immediato ----------
+  function submitNative(form) { HTMLFormElement.prototype.submit.call(form); }
+
+  document.querySelectorAll('form.bar').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      if (!A || !A.animate || reduce) return;
+      e.preventDefault();
+      var done = false;
+      function go() { if (done) return; done = true; submitNative(form); }
+      try {
+        A.animate(items, {
+          opacity: [1, 0.2], y: [0, -6], duration: 160,
+          delay: A.stagger(12), ease: 'inQuad', onComplete: go
+        });
+        setTimeout(go, 500);
+      } catch (err) {
+        go();
+      }
+    });
+  });
+
+  document.querySelectorAll('form.inline').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      var card = form.closest('article.item');
+      if (!card || !A || !A.animate || reduce) return;
+      e.preventDefault();
+      var done = false;
+      function go() { if (done) return; done = true; submitNative(form); }
+      try {
+        A.animate(card, {
+          height: [card.offsetHeight, 0],
+          opacity: [1, 0],
+          marginBottom: [12, 0],
+          paddingTop: [16, 0],
+          paddingBottom: [16, 0],
+          duration: 420,
+          ease: A.spring({ bounce: 0.12, duration: 480 }),
+          onComplete: go
+        });
+        setTimeout(go, 1100);
+      } catch (err) {
+        go();
+      }
+    });
+  });
+
+  // ---------- entrata della pagina ----------
+  if (!A || !A.animate || reduce) {
+    reveal();
+    return;
+  }
+
+  try {
+    var stagger = A.stagger;
+    var stats = A.utils.$('.stat');
+
+    var tl = A.createTimeline({ defaults: { ease: 'outQuad' } });
+    tl.add('header', { opacity: [0, 1], y: [-20, 0], duration: 460, ease: 'outCubic' }, 0)
+      .add('.info', { opacity: [0, 1], y: [10, 0], duration: 380 }, 80)
+      .add(stats, { opacity: [0, 1], y: [16, 0], scale: [0.97, 1], duration: 460, delay: stagger(55, { from: 'center' }) }, 160)
+      .add('.stat .ico', { opacity: [0, 1], scale: [0.45, 1], duration: 520, ease: 'outBack(2.2)', delay: stagger(55, { from: 'center' }) }, 250)
+      .add('.bar', { opacity: [0, 1], y: [14, 0], duration: 400 }, 320)
+      .add(items, { opacity: [0, 1], y: [20, 0], duration: 480, delay: stagger(55) }, 380)
+      .add('footer', { opacity: [0, 1], duration: 340 }, 640);
+
+    // numeri delle statistiche che salgono
+    A.utils.$('[data-count]').forEach(function (el, i) {
+      var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+      if (!target) return;
+      var box = { v: 0 };
+      A.animate(box, {
+        v: target,
+        duration: 1100,
+        delay: 300 + i * 70,
+        ease: 'outExpo',
+        onUpdate: function () { el.textContent = String(Math.round(box.v)); },
+        onComplete: function () { el.textContent = String(target); }
+      });
+    });
+
+    // disegno dell'icona "aggiornamento" nel footer
+    var footerIcon = document.querySelector('footer svg');
+    if (footerIcon && A.svg && A.svg.createDrawable) {
+      var drawable = A.svg.createDrawable(footerIcon);
+      A.animate(drawable, { draw: ['0 0', '0 1'], duration: 950, delay: 700, ease: 'inOutQuad' });
+    }
+  } catch (err) {
+    // se qualcosa va storto la pagina deve restare usabile
+    console.warn('[admin] animazioni:', err);
+  } finally {
+    reveal();
+  }
+})();
+'''
+
+
+def render(
+    *,
+    user: str,
+    ui: str,
+    status: str,
+    lang: str,
+    q: str,
+    data: dict,
+    db_error: bool = False,
+    asset_version: str = "",
+) -> str:
     t = I18N.get(ui if ui in I18N else "it", I18N["it"])
     totals = data.get("totals", {})
     up = totals.get("up", 0)
@@ -118,9 +301,12 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
     for item in data.get("latest_negative", []):
         when = item.get("when") or ""
         flag, code = _lang(item.get("language"))
+        code = escape(code)
         question = escape(item.get("question") or "")
         answer = escape(item.get("answer") or "")
         comment = escape(item.get("comment") or "")
+        reporter = escape(item.get("reporter") or "")
+        club = escape(item.get("club") or "")
         is_open = (item.get("status") or "open") != "resolved"
         resolved_lang = (item.get("resolved_lang") or "").upper()
         resolved_by = escape(item.get("resolved_by") or "")
@@ -135,6 +321,15 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
             status_html = f'<span class="chip done">{t["resolved"]}{extra}</span>'
 
         comment_html = f'<div class="comment">💬 {comment}</div>' if comment else ""
+        who_bits = " · ".join(x for x in (reporter, club) if x)
+        who_html = (
+            '<div class="reporter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+            f'<span>{who_bits}</span></div>'
+            if who_bits
+            else ""
+        )
         wiki_html = (
             f'<a class="btn ghost" href="{escape(wiki_link)}" target="_blank" rel="noopener">{t["openWiki"]}</a>'
             if wiki_link
@@ -176,7 +371,7 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
             f'<span class="when">{when}</span></div>'
             f'<div class="item-actions">{wiki_html}{action}</div>'
             f'</div>'
-            f'{comment_html}'
+            f'{who_html}{comment_html}'
             f'<div class="q">{question}</div>'
             f'<details><summary>{t["context"]}</summary><div class="a">{answer}</div></details>'
             f'</article>'
@@ -188,6 +383,19 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
         return f'<option value="{value}"{" selected" if value == current else ""}>{label}</option>'
 
     initial = escape((user or "?")[:1].upper())
+    csv_href = "/admin/export.csv?" + urlencode(
+        {"status": status, "lang": lang, "q": q}
+    )
+    error_banner = (
+        '<div class="info err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>'
+        '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+        '<p>Non riesco a leggere i feedback in questo momento. Riprova tra poco: '
+        'il resto del pannello funziona.</p></div>'
+        if db_error
+        else ""
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="{ui if ui in I18N else 'it'}"><head><meta charset="utf-8">
@@ -196,6 +404,7 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
 <link rel="icon" href="/img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+<script>document.documentElement.classList.add('anim-init');</script>
 <style>
  *{{box-sizing:border-box}}
  html{{background:#eef2f5}}
@@ -240,6 +449,9 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
  .info{{display:flex;gap:11px;align-items:flex-start;background:rgba(255,255,255,.86);border:1px solid #e6ecf1;
         border-radius:14px;padding:12px 15px;margin:0 0 16px;box-shadow:0 1px 2px rgba(20,30,40,.05)}}
  .info svg{{width:17px;height:17px;flex-shrink:0;color:#2b7fb8;margin-top:1px}}
+ .info.err{{background:#fdecec;border-color:#f6d3d2}}
+ .info.err svg{{color:#c8342f}}
+ .info.err p{{color:#8f2f2b}}
  .info p{{margin:0;font-size:12.8px;line-height:1.55;color:#39434c;font-weight:500}}
 
  .stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:16px}}
@@ -291,16 +503,19 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
  .chip.done{{background:#e8f6ee;color:#1f8a4c}}
  .lang{{font-size:10.5px;font-weight:700;color:#54606a;background:#f2f5f8;border-radius:7px;padding:3px 8px}}
  .when{{font-size:11px;color:#8d99a4;font-weight:500}}
+ .reporter{{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#5b6b78;
+            background:#f2f5f8;border-radius:8px;padding:4px 9px;margin-bottom:8px;width:fit-content}}
+ .reporter svg{{width:12px;height:12px;opacity:.7;flex-shrink:0}}
  .comment{{background:#fff8ea;border:1px solid #ffe0b3;color:#8a5a00;border-radius:12px;padding:11px 13px;
-           font-weight:600;font-size:13px;line-height:1.5;margin-bottom:10px}}
- .q{{font-weight:700;font-size:14.5px;line-height:1.45;color:#22292e}}
+           font-weight:600;font-size:13px;line-height:1.5;margin-bottom:10px;overflow-wrap:anywhere}}
+ .q{{font-weight:700;font-size:14.5px;line-height:1.45;color:#22292e;overflow-wrap:anywhere}}
  details summary{{cursor:pointer;font-size:12px;color:#5b6b78;font-weight:600;outline:none;margin-top:8px;
                   list-style:none;display:inline-flex;align-items:center;gap:5px}}
  details summary::-webkit-details-marker{{display:none}}
  details summary:before{{content:"▸";font-size:11px;color:#9aa7b2;transition:transform .2s}}
  details[open] summary:before{{transform:rotate(90deg)}}
  .a{{margin-top:9px;background:#f6f8fa;border-radius:12px;padding:12px 14px;font-size:12.5px;color:#4b5862;
-     line-height:1.6;white-space:pre-wrap}}
+     line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}}
  .inline{{display:inline-flex;gap:7px;align-items:center}}
  select.mini{{height:32px;border:1px solid #e3e8ee;border-radius:9px;background:#fff;font-family:inherit;font-size:12px;
    color:#2c3338;padding:0 9px;cursor:pointer}}
@@ -335,6 +550,10 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
    .item-actions .inline .btn{{width:100%}}
  }}
  a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{{outline:2px solid #56b9f1;outline-offset:2px}}
+ .anim-init header,.anim-init .info,.anim-init .stat,.anim-init .bar,
+ .anim-init article.item,.anim-init footer{{opacity:0}}
+ @media (prefers-reduced-motion: reduce){{.anim-init header,.anim-init .info,.anim-init .stat,
+   .anim-init .bar,.anim-init article.item,.anim-init footer{{opacity:1!important}}}}
  @media (prefers-reduced-motion: reduce){{*{{animation:none!important;transition:none!important}}}}
 </style></head><body>
 <div class="page-bg"></div>
@@ -361,6 +580,7 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
 </header>
 
 <main class="wrap">
+  {error_banner}
   <div class="info">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
     <p>{t["lead"]}</p>
@@ -374,10 +594,10 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
   </section>
 
   <form class="bar" method="get" action="/admin">
-    <select name="status" onchange="this.form.submit()">
+    <select name="status" onchange="this.form.requestSubmit()">
       {opt("open", status, t["fOpen"])}{opt("resolved", status, t["fResolved"])}{opt("all", status, t["fAll"])}
     </select>
-    <select name="lang" onchange="this.form.submit()">
+    <select name="lang" onchange="this.form.requestSubmit()">
       {opt("all", lang, t["lAll"])}
       {opt("it", lang, "🇮🇹 IT")}{opt("en", lang, "🇬🇧 EN")}{opt("fr", lang, "🇫🇷 FR")}
       {opt("de", lang, "🇩🇪 DE")}{opt("nl", lang, "🇳🇱 NL")}
@@ -389,7 +609,7 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
     </div>
     <button class="btn primary" type="submit">{t["filter"]}</button>
     <span class="spacer"></span>
-    <a class="btn ghost" href="/admin/export.csv?status={escape(status)}&amp;lang={escape(lang)}&amp;q={escape(q)}">{t["csv"]}</a>
+    <a class="btn ghost" href="{escape(csv_href)}">{t["csv"]}</a>
   </form>
 
   {body}
@@ -399,74 +619,6 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
   </footer>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
-<script>
-document.getElementById('ui-lang').addEventListener('change', function () {{
-  document.cookie = 'wa_admin_lang=' + this.value + ';path=/;max-age=31536000;samesite=lax';
-  location.reload();
-}});
-
-(function () {{
-  var q = document.getElementById('q'), clearBtn = document.getElementById('q-clear');
-  function syncClear() {{ if (clearBtn) clearBtn.classList.toggle('show', !!(q && q.value)); }}
-  if (q && clearBtn) {{
-    syncClear();
-    q.addEventListener('input', syncClear);
-    clearBtn.addEventListener('click', function () {{ q.value = ''; syncClear(); q.focus(); }});
-  }}
-  document.querySelectorAll('details').forEach(function (d) {{
-    d.addEventListener('toggle', function () {{
-      var body = d.querySelector('.a');
-      if (!body || !d.open || !window.anime) return;
-      anime({{ targets: body, opacity: [0, 1], translateY: [-5, 0], duration: 240, easing: 'easeOutQuad' }});
-    }});
-  }});
-}})();
-
-(function () {{
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!window.anime || reduce) return;
-
-  anime({{
-    targets: '.stat',
-    opacity: [0, 1],
-    translateY: [10, 0],
-    delay: anime.stagger(55),
-    duration: 420,
-    easing: 'easeOutQuad'
-  }});
-
-  anime({{
-    targets: '.bar, .lead',
-    opacity: [0, 1],
-    delay: anime.stagger(70, {{start: 120}}),
-    duration: 380,
-    easing: 'easeOutQuad'
-  }});
-
-  anime({{
-    targets: 'article.item',
-    opacity: [0, 1],
-    translateY: [14, 0],
-    delay: anime.stagger(45, {{start: 220}}),
-    duration: 460,
-    easing: 'easeOutCubic'
-  }});
-
-  document.querySelectorAll('[data-count]').forEach(function (el) {{
-    var target = parseInt(el.getAttribute('data-count'), 10) || 0;
-    if (!target) return;
-    var obj = {{ v: 0 }};
-    anime({{
-      targets: obj,
-      v: target,
-      round: 1,
-      duration: 900,
-      easing: 'easeOutExpo',
-      update: function () {{ el.textContent = obj.v; }},
-      complete: function () {{ el.textContent = target; }}
-    }});
-  }});
-}})();
-</script>
+<script src="/static/anime.umd.min.js?v={escape(asset_version)}"></script>
+<script>{ADMIN_JS}</script>
 </body></html>"""

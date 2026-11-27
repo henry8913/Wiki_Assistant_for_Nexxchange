@@ -3,9 +3,12 @@ import hashlib
 import hmac
 import re
 import secrets
+import threading
 import time
+from collections import defaultdict
 from html import escape as html_escape
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -31,7 +34,7 @@ from wiki_assistant.webhooks import status as webhook_status
 agent = get_agent()
 agent.db = session_db
 agent.add_history_to_context = True
-agent.num_history_runs = 5
+agent.num_history_runs = 10
 
 knowledge = get_wiki_knowledge()
 
@@ -41,6 +44,18 @@ agent_os = AgentOS(
 )
 
 app = agent_os.get_app()
+
+
+@app.middleware("http")
+async def _security_headers(request, call_next):
+    """Header di sicurezza di base (e niente cache sulle pagine admin)."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path.startswith("/admin"):
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 ADMIN_COOKIE = "wa_admin"
@@ -71,25 +86,30 @@ def _make_session(user: str) -> str:
 
 
 def _read_session(request: Request) -> str | None:
+    """Utente della sessione, oppure None.
+
+    Tutto è dentro il try: un cookie manomesso non deve mai produrre un 500.
+    """
     token = request.cookies.get(ADMIN_COOKIE, "")
-    if "." not in token:
-        return None
-    encoded, _, signature = token.rpartition(".")
-    expected = hmac.new(
-        _session_secret(),
-        base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode().encode(),
-        hashlib.sha256,
-    ).hexdigest()
-    if not hmac.compare_digest(signature, expected):
+    if "." not in token or len(token) > 512:
         return None
     try:
+        encoded, _, signature = token.rpartition(".")
         payload = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
+        expected = hmac.new(
+            _session_secret(), payload.encode(), hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            return None
         user, _, expires = payload.partition("|")
+        if int(expires or 0) < time.time():
+            return None
     except Exception:
         return None
-    if int(expires or 0) < time.time():
+    # un utente rimosso da ADMIN_USERS perde subito l'accesso
+    if not user or user not in _admin_credentials():
         return None
-    return user or None
+    return user
 
 
 def _admin_user(request: Request) -> str | None:
@@ -101,6 +121,40 @@ def _admin_user(request: Request) -> str | None:
 
 def _admin_cookie_secure() -> bool:
     return APP_ENV == "production"
+
+
+# --- protezione da forza bruta / abuso (in memoria, per processo) ---
+_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+_ATTEMPTS_LOCK = threading.Lock()
+LOGIN_MAX_FAILS = 6
+LOGIN_WINDOW = 10 * 60
+FEEDBACK_MAX = 40
+FEEDBACK_WINDOW = 60
+
+
+def _client_key(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    return (forwarded or (request.client.host if request.client else "?"))[:64]
+
+
+def _too_many(key: str, limit: int, window: int) -> bool:
+    now = time.time()
+    with _ATTEMPTS_LOCK:
+        hits = [t for t in _ATTEMPTS.get(key, []) if now - t < window]
+        if len(hits) >= limit:
+            _ATTEMPTS[key] = hits
+            return True
+        hits.append(now)
+        _ATTEMPTS[key] = hits
+        if len(_ATTEMPTS) > 2000:  # pulizia: evita crescita illimitata
+            for stale in [k for k, v in _ATTEMPTS.items() if not v or now - v[-1] > 3600]:
+                _ATTEMPTS.pop(stale, None)
+    return False
+
+
+def _clear_attempts(key: str) -> None:
+    with _ATTEMPTS_LOCK:
+        _ATTEMPTS.pop(key, None)
 
 
 static_dir = Path(__file__).parent / "static"
@@ -181,8 +235,20 @@ if static_dir.exists():
         from wiki_assistant.feedback import add_feedback
 
         try:
+            length = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            length = 0
+        if length > 200_000:
+            return JSONResponse({"ok": False, "error": "richiesta troppo grande"}, status_code=413)
+
+        if _too_many(f"fb:{_client_key(request)}", FEEDBACK_MAX, FEEDBACK_WINDOW):
+            return JSONResponse({"ok": False, "error": "troppe richieste"}, status_code=429)
+
+        try:
             payload = await request.json()
         except Exception:
+            payload = {}
+        if not isinstance(payload, dict):
             payload = {}
 
         rating = str(payload.get("rating", "")).lower()
@@ -196,7 +262,9 @@ if static_dir.exists():
                 language=str(payload.get("language") or ""),
                 question=str(payload.get("question") or ""),
                 answer=str(payload.get("answer") or ""),
-                comment=str(payload.get("comment") or ""),
+                comment=str(payload.get("comment") or "")[:1000],
+                reporter=str(payload.get("reporter") or "")[:80],
+                club=str(payload.get("club") or "")[:80],
             )
         except Exception as exc:
             print(f"[feedback] errore: {exc}", flush=True)
@@ -257,7 +325,12 @@ if static_dir.exists():
             from fastapi.responses import RedirectResponse
 
             return RedirectResponse(url="/admin", status_code=303)
-        error = '<div class="err">Utente o password non corretti.</div>' if err else ""
+        if err == "2":
+            error = '<div class="err">Troppi tentativi. Riprova tra qualche minuto.</div>'
+        elif err:
+            error = '<div class="err">Utente o password non corretti.</div>'
+        else:
+            error = ""
         return HTMLResponse(
             LOGIN_HTML.replace("{error}", error),
             headers={"Cache-Control": "no-store"},
@@ -267,14 +340,19 @@ if static_dir.exists():
     async def admin_login(request: Request):
         from fastapi.responses import RedirectResponse
 
+        key = f"login:{_client_key(request)}"
+        if _too_many(key, LOGIN_MAX_FAILS, LOGIN_WINDOW):
+            return RedirectResponse(url="/admin/login?err=2", status_code=303)
+
         form = await request.form()
-        username = str(form.get("username", "")).strip()
-        password = str(form.get("password", ""))
+        username = str(form.get("username", "")).strip()[:80]
+        password = str(form.get("password", ""))[:200]
         expected = _admin_credentials().get(username)
 
         if not expected or not secrets.compare_digest(password, expected):
             return RedirectResponse(url="/admin/login?err=1", status_code=303)
 
+        _clear_attempts(key)
         response = RedirectResponse(url="/admin", status_code=303)
         response.set_cookie(
             ADMIN_COOKIE,
@@ -308,7 +386,13 @@ if static_dir.exists():
             return RedirectResponse(url="/admin/login", status_code=303)
 
         ui = (request.cookies.get("wa_admin_lang") or "it").lower()[:2]
-        data = summary(100, status=status, language=lang, q=q)
+        db_error = False
+        try:
+            data = summary(100, status=status, language=lang, q=q)
+        except Exception as exc:  # DB giù: meglio una pagina che un 500
+            print(f"[admin] lettura feedback fallita: {exc}", flush=True)
+            data = {"totals": {}, "open": 0, "resolved": 0, "latest_negative": []}
+            db_error = True
 
         return HTMLResponse(
             render_admin(
@@ -318,6 +402,8 @@ if static_dir.exists():
                 lang=lang,
                 q=q,
                 data=data,
+                db_error=db_error,
+                asset_version=ASSET_VERSION,
             ),
             headers={"Cache-Control": "no-store"},
         )
@@ -335,39 +421,49 @@ if static_dir.exists():
         if not _admin_user(request):
             return RedirectResponse(url="/admin/login", status_code=303)
 
-        data = summary(1000, status=status, language=lang, q=q)
+        try:
+            data = summary(1000, status=status, language=lang, q=q)
+        except Exception as exc:
+            print(f"[admin] export CSV fallito: {exc}", flush=True)
+            data = {"latest_negative": []}
         buffer = io.StringIO()
         writer = csv.writer(buffer, delimiter=";")
-        writer.writerow(["data", "lingua", "stato", "domanda", "commento", "risolto_lingua", "risolto_da", "risposta"])
+        writer.writerow([
+            "data", "lingua", "stato", "segnalato_da", "club",
+            "domanda", "commento", "risolto_lingua", "risolto_da", "risposta",
+        ])
+        def cell(value) -> str:
+            """Testo sicuro per Excel: niente a capo, niente formule."""
+            text = str(value or "").replace("\r", " ").replace("\n", " ").strip()
+            if text[:1] in ("=", "+", "-", "@", "\t"):
+                text = "'" + text
+            return text
+
         for item in data.get("latest_negative", []):
             writer.writerow(
                 [
                     time.strftime("%Y-%m-%d %H:%M", time.localtime(item.get("ts") or 0)),
-                    item.get("language") or "",
-                    item.get("status") or "open",
-                    (item.get("question") or "").replace("\n", " "),
-                    (item.get("comment") or "").replace("\n", " "),
-                    item.get("resolved_lang") or "",
-                    item.get("resolved_by") or "",
-                    (item.get("answer") or "").replace("\n", " ")[:800],
+                    cell(item.get("language")),
+                    cell(item.get("status") or "open"),
+                    cell(item.get("reporter")),
+                    cell(item.get("club")),
+                    cell(item.get("question")),
+                    cell(item.get("comment")),
+                    cell(item.get("resolved_lang")),
+                    cell(item.get("resolved_by")),
+                    cell(item.get("answer"))[:800],
                 ]
             )
 
+        # BOM: Excel apre correttamente accenti ed emoji
         return Response(
-            content=buffer.getvalue(),
+            content=buffer.getvalue().encode("utf-8-sig"),
             media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": 'attachment; filename="feedback-wiki-assistant.csv"'},
+            headers={
+                "Content-Disposition": 'attachment; filename="feedback-wiki-assistant.csv"',
+                "Cache-Control": "no-store",
+            },
         )
-
-    @app.get("/api/sessions")
-    async def api_sessions(request: Request, limit: int = 30):
-        """Conversazioni recenti (per il pannello admin)."""
-        from wiki_assistant.sessions import recent_sessions
-
-        if not _admin_user(request):
-            return JSONResponse({"sessions": []}, status_code=401)
-
-        return JSONResponse({"sessions": recent_sessions(limit)})
 
     @app.post("/admin/resolve")
     async def admin_resolve(request: Request):
@@ -396,13 +492,11 @@ if static_dir.exists():
                 user=_admin_user(request) or "",
             )
 
-        status_filter = str(form.get("status", "open"))
-        lang_filter = str(form.get("lang_filter", "all"))
-        search = str(form.get("q", ""))
-        return RedirectResponse(
-            url=f"/admin?status={status_filter}&lang={lang_filter}&q={search}",
-            status_code=303,
-        )
+        status_filter = str(form.get("status", "open"))[:16]
+        lang_filter = str(form.get("lang_filter", "all"))[:8]
+        search = str(form.get("q", ""))[:200]
+        query = urlencode({"status": status_filter, "lang": lang_filter, "q": search})
+        return RedirectResponse(url=f"/admin?{query}", status_code=303)
 
     @app.get("/api/feedback")
     async def feedback_report(request: Request, limit: int = 20):

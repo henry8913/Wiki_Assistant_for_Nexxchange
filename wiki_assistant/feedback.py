@@ -4,15 +4,19 @@ Solo raccolta: nessun apprendimento automatico. I voti servono a noi per
 capire dove l'assistente sbaglia e migliorare prompt/knowledge base.
 """
 
-import json
+import threading
 import time
-from pathlib import Path
 
 from sqlalchemy import create_engine, text
 
 from wiki_assistant.config import DATABASE_URL
 
 TABLE = "wiki_feedback"
+
+# La tabella va creata una volta sola per processo: prima ogni richiesta
+# apriva una connessione in più solo per controllare che esistesse.
+_ENSURED = False
+_ENSURE_LOCK = threading.Lock()
 
 
 def _table_name(conn) -> str:
@@ -27,6 +31,17 @@ def _table_name(conn) -> str:
 
 
 def ensure_table() -> None:
+    global _ENSURED
+    if _ENSURED:
+        return
+    with _ENSURE_LOCK:
+        if _ENSURED:
+            return
+        _ensure_table_once()
+        _ENSURED = True
+
+
+def _ensure_table_once() -> None:
     engine = create_engine(DATABASE_URL)
     try:
         with engine.connect() as conn:
@@ -51,6 +66,8 @@ def ensure_table() -> None:
                 ("resolved_at", "DOUBLE PRECISION"),
                 ("resolved_lang", "VARCHAR(8)"),
                 ("resolved_by", "VARCHAR(80)"),
+                ("reporter", "VARCHAR(80)"),
+                ("club", "VARCHAR(80)"),
             ):
                 conn.execute(
                     text(f"ALTER TABLE {name} ADD COLUMN IF NOT EXISTS {column} {ddl}")
@@ -67,6 +84,8 @@ def add_feedback(
     question: str = "",
     answer: str = "",
     comment: str = "",
+    reporter: str = "",
+    club: str = "",
 ) -> None:
     if rating not in ("up", "down"):
         raise ValueError("rating non valido")
@@ -78,8 +97,8 @@ def add_feedback(
             name = _table_name(conn)
             conn.execute(
                 text(
-                    f"INSERT INTO {name} (ts, rating, session_id, language, question, answer, comment) "
-                    f"VALUES (:ts, :rating, :session_id, :language, :question, :answer, :comment)"
+                    f"INSERT INTO {name} (ts, rating, session_id, language, question, answer, comment, reporter, club) "
+                    f"VALUES (:ts, :rating, :session_id, :language, :question, :answer, :comment, :reporter, :club)"
                 ),
                 {
                     "ts": time.time(),
@@ -89,6 +108,8 @@ def add_feedback(
                     "question": (question or "")[:2000],
                     "answer": (answer or "")[:4000],
                     "comment": (comment or "")[:1000],
+                    "reporter": (reporter or "")[:80],
+                    "club": (club or "")[:80],
                 },
             )
             conn.commit()
@@ -119,7 +140,7 @@ def set_status(feedback_id: int, resolved: bool, language: str = "", user: str =
                 conn.execute(
                     text(
                         f"UPDATE {name} SET status = 'open', resolved_at = NULL, "
-                        f"resolved_lang = NULL WHERE id = :id"
+                        f"resolved_lang = NULL, resolved_by = NULL WHERE id = :id"
                     ),
                     {"id": feedback_id},
                 )
@@ -131,6 +152,11 @@ def set_status(feedback_id: int, resolved: bool, language: str = "", user: str =
 def summary(limit: int = 100, status: str = "all", language: str = "all", q: str = "") -> dict:
     """Riepilogo feedback, con filtri per stato e lingua."""
     ensure_table()
+    try:
+        limit = max(1, min(int(limit or 100), 500))
+    except (TypeError, ValueError):
+        limit = 100
+    q = (q or "").strip()[:200]
     engine = create_engine(DATABASE_URL)
 
     where = ["rating = 'down'"]
@@ -144,11 +170,16 @@ def summary(limit: int = 100, status: str = "all", language: str = "all", q: str
         where.append("language = :language")
         params["language"] = language
     if q:
+        # % e _ sono wildcard SQL: se l'utente li digita vanno cercati alla lettera
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where.append(
-            "(coalesce(question,'') ILIKE :q OR coalesce(comment,'') ILIKE :q "
-            "OR coalesce(answer,'') ILIKE :q)"
+            "(coalesce(question,'') ILIKE :q ESCAPE '\\' "
+            "OR coalesce(comment,'') ILIKE :q ESCAPE '\\' "
+            "OR coalesce(answer,'') ILIKE :q ESCAPE '\\' "
+            "OR coalesce(reporter,'') ILIKE :q ESCAPE '\\' "
+            "OR coalesce(club,'') ILIKE :q ESCAPE '\\')"
         )
-        params["q"] = f"%{q}%"
+        params["q"] = f"%{escaped}%"
 
     try:
         with engine.connect() as conn:
@@ -172,7 +203,8 @@ def summary(limit: int = 100, status: str = "all", language: str = "all", q: str
 
             latest = conn.execute(
                 text(
-                    f"SELECT id, ts, language, question, answer, comment, status, resolved_lang, resolved_by "
+                    f"SELECT id, ts, language, question, answer, comment, status, "
+                    f"resolved_lang, resolved_by, reporter, club "
                     f"FROM {name} WHERE " + " AND ".join(where) +
                     " ORDER BY ts DESC LIMIT :limit"
                 ),
@@ -196,7 +228,12 @@ def summary(limit: int = 100, status: str = "all", language: str = "all", q: str
                 "status": status_value or "open",
                 "resolved_lang": resolved_lang,
                 "resolved_by": resolved_by,
+                "reporter": reporter,
+                "club": club,
             }
-            for row_id, ts, lang, question, answer, comment, status_value, resolved_lang, resolved_by in latest
+            for (
+                row_id, ts, lang, question, answer, comment,
+                status_value, resolved_lang, resolved_by, reporter, club,
+            ) in latest
         ],
     }

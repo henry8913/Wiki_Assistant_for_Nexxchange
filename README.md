@@ -103,9 +103,10 @@ entrypoint.sh                 # Entrypoint container bot
 ### Agente (agent.py)
 
 L'agente è configurato con:
-- Modello LLM da OpenRouter (configurabile via `OPENROUTER_MODEL`)
+- Modello LLM su OpenCode Go (configurabile via `OPENCODE_MODEL`)
 - Knowledge base collegata al vettoriale
-- Cronologia conversazione (ultimi 5 scambi)
+- **Memoria della conversazione**: gli ultimi 10 scambi restano nel contesto
+  (l'utente può dire "e per il torneo?", "quello di prima", senza ripetere tutto)
 - Prompt di sistema in italiano: istruzioni su come rispondere, citare le fonti, dare esempi, nessun LaTeX
 
 ### Knowledge base (knowledge.py)
@@ -327,9 +328,9 @@ nella risposta con `![descrizione](url)`. Le immagini sono servite da
 
 ## 🔐 Pannello admin
 
-`/admin` raccoglie i feedback degli utenti (👍/👎 con commento) e serve a capire dove
-la wiki è debole. Ha una **pagina di login** dedicata, con sessione e pulsante **Esci**
-(utenti separati nel `.env`):
+`/admin` è un back-office completo: feedback degli utenti, statistiche, filtri,
+ricerca, export CSV e link diretto alla pagina wiki da correggere. Ha una **pagina
+di login** dedicata, con sessione e pulsante **Esci** (utenti separati nel `.env`):
 
 ```env
 ADMIN_USERS=henry:password1,roman:password2
@@ -337,6 +338,9 @@ ADMIN_USERS=henry:password1,roman:password2
 
 - URL: `https://wiki-assistant.henrydev.it/admin` (redirect automatico al login)
 - Sessione valida 8 ore (cookie firmato con `ADMIN_SESSION_SECRET`)
+- Login protetto da blocco temporaneo dopo troppi tentativi
+- Il feedback può includere **nome e club (facoltativi)**: l'admin sa da chi arriva
+- **Esci** disconnette davvero (nessuna credenziale Basic memorizzata dal browser)
 - Se `ADMIN_USERS` è vuoto, il pannello è disattivato
 - Le credenziali stanno solo nel `.env`, mai nel repository
 

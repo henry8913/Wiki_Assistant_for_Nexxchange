@@ -37,7 +37,9 @@
       update: 'Nuova versione disponibile',
       commentAsk: 'Cosa manca o cosa non torna? (facoltativo)',
       commentSend: 'Invia',
-      commentCancel: 'Annulla'
+      commentCancel: 'Annulla',
+      nameAsk: 'Il tuo nome (facoltativo)',
+      clubAsk: 'Club (facoltativo)'
     },
     en: {
       welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
@@ -59,7 +61,9 @@
       update: "New version available",
       commentAsk: "What is missing or wrong? (optional)",
       commentSend: "Send",
-      commentCancel: "Cancel"
+      commentCancel: "Cancel",
+      nameAsk: "Your name (optional)",
+      clubAsk: "Club (optional)"
     },
     fr: {
       welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
@@ -81,7 +85,9 @@
       update: "Nouvelle version disponible",
       commentAsk: "Que manque-t-il ou que ne va pas ? (facultatif)",
       commentSend: "Envoyer",
-      commentCancel: "Annuler"
+      commentCancel: "Annuler",
+      nameAsk: "Votre nom (facultatif)",
+      clubAsk: "Club (facultatif)"
     },
     de: {
       welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
@@ -103,7 +109,9 @@
       update: 'Neue Version verfügbar',
       commentAsk: 'Was fehlt oder stimmt nicht? (optional)',
       commentSend: 'Senden',
-      commentCancel: 'Abbrechen'
+      commentCancel: 'Abbrechen',
+      nameAsk: 'Ihr Name (optional)',
+      clubAsk: 'Club (optional)'
     },
     nl: {
       welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
@@ -125,7 +133,9 @@
       update: 'Nieuwe versie beschikbaar',
       commentAsk: 'Wat ontbreekt of klopt niet? (optioneel)',
       commentSend: 'Verstuur',
-      commentCancel: 'Annuleren'
+      commentCancel: 'Annuleren',
+      nameAsk: 'Je naam (optioneel)',
+      clubAsk: 'Club (optioneel)'
     }
   };
 
@@ -197,7 +207,12 @@
     },
     getConv: function (id) { try { return JSON.parse(localStorage.getItem(STORAGE_PREFIX + id)) || []; } catch (e) { return []; } },
     saveConv: function (id, m) { safeSet(STORAGE_PREFIX + id, JSON.stringify(m)); },
-    addMsgToConv: function (id, role, text, ts) { var msgs = this.getConv(id); msgs.push({ role: role, text: text, ts: ts || Date.now() }); this.saveConv(id, msgs); }
+    addMsgToConv: function (id, role, text, ts) {
+      var msgs = this.getConv(id);
+      msgs.push({ role: role, text: text, ts: ts || Date.now() });
+      if (msgs.length > 200) msgs = msgs.slice(-200);
+      this.saveConv(id, msgs);
+    }
   };
 
   function init() {
@@ -248,6 +263,7 @@
     document.body.appendChild(w);
     bindEvents('widget');
     applyLang(Lang);
+    loadSessionFromStorage();
     watchKnowledgeBase();
     watchVersion();
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('ws-chat').classList.contains('open')) closeChat(); });
@@ -275,6 +291,10 @@
 
   function loadSessionFromStorage() {
     var sid = Store.getCurId();
+    if (!sid) {
+      var all = Store.getAll();
+      if (all.length) { sid = all[0].id; Store.setCurId(sid); }
+    }
     if (sid) {
       var msgs = Store.getConv(sid);
       if (msgs.length > 0) {
@@ -431,7 +451,8 @@
     addMsg(text, 'user', Date.now());
     showTyping(true);
     showError('');
-    var sid = Store.getCurId(), retries = 0;
+    var sid = Store.getCurId(), retries = 0, msgTs = Date.now();
+    if (sid) Store.addMsgToConv(sid, 'user', text, msgTs);
 
     function attempt() {
       var xhr = new XMLHttpRequest();
@@ -528,7 +549,7 @@
             if (sessionId) {
               Store.setCurId(sessionId);
               Store.addSession(sessionId, text);
-              Store.addMsgToConv(sessionId, 'user', text, ts);
+              if (sessionId !== sid) Store.addMsgToConv(sessionId, 'user', text, msgTs);
               Store.addMsgToConv(sessionId, 'bot', acc, ts);
               renderSessions();
             }
@@ -818,7 +839,7 @@
     row.className = 'ws-vote';
     var done = false;
 
-    function post(rating, comment) {
+    function post(rating, comment, who) {
       try {
         fetch(BASE_URL + '/api/feedback', {
           method: 'POST',
@@ -829,16 +850,21 @@
             language: Lang,
             question: question || '',
             answer: answer || '',
-            comment: comment || ''
+            comment: comment || '',
+            reporter: (who && who.name) || '',
+            club: (who && who.club) || ''
           })
         }).catch(function () {});
       } catch (e) {}
     }
 
-    function finish(rating, comment) {
+    function finish(rating, comment, who) {
       if (done) return;
       done = true;
-      post(rating, comment);
+      if (who && (who.name || who.club)) {
+        safeSet('ws_author', JSON.stringify({ name: who.name || '', club: who.club || '' }));
+      }
+      post(rating, comment, who);
       row.innerHTML = '';
       row.classList.add('done');
       var thanks = document.createElement('span');
@@ -880,13 +906,41 @@
       input.placeholder = T('commentAsk');
       input.maxLength = 500;
 
+      // Chi lascia il commento? Facoltativo, ma comodo per l'admin.
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem('ws_author')) || {}; } catch (e) { saved = {}; }
+
+      var meta = document.createElement('div');
+      meta.className = 'ws-vote-meta';
+
+      var nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.placeholder = T('nameAsk');
+      nameInput.maxLength = 60;
+      nameInput.value = saved.name || '';
+      nameInput.autocomplete = 'name';
+
+      var clubInput = document.createElement('input');
+      clubInput.type = 'text';
+      clubInput.placeholder = T('clubAsk');
+      clubInput.maxLength = 60;
+      clubInput.value = saved.club || '';
+      clubInput.autocomplete = 'organization';
+
+      meta.appendChild(nameInput);
+      meta.appendChild(clubInput);
+
+      function who() {
+        return { name: nameInput.value.trim(), club: clubInput.value.trim() };
+      }
+
       var send = document.createElement('button');
       send.type = 'button';
       send.className = 'ws-vote-send';
       send.textContent = T('commentSend');
       send.addEventListener('click', function (e) {
         e.stopPropagation();
-        finish('down', input.value.trim());
+        finish('down', input.value.trim(), who());
       });
 
       var cancel = document.createElement('button');
@@ -899,13 +953,16 @@
         buildButtons();
       });
 
-      input.addEventListener('keydown', function (e) {
-        e.stopPropagation();
-        if (e.key === 'Enter') { e.preventDefault(); finish('down', input.value.trim()); }
-        if (e.key === 'Escape') { buildButtons(); }
+      [input, nameInput, clubInput].forEach(function (field) {
+        field.addEventListener('keydown', function (e) {
+          e.stopPropagation();
+          if (e.key === 'Enter') { e.preventDefault(); finish('down', input.value.trim(), who()); }
+          if (e.key === 'Escape') { buildButtons(); }
+        });
       });
 
       box.appendChild(input);
+      box.appendChild(meta);
       box.appendChild(send);
       box.appendChild(cancel);
       row.appendChild(box);
