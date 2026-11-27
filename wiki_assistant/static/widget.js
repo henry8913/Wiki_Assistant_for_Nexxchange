@@ -548,7 +548,10 @@
   function releaseDate(ts) {
     try {
       var locale = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', nl: 'nl-NL' }[Lang] || 'it-IT';
-      return new Date(ts * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+      var d = new Date(ts * 1000);
+      var date = d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+      var time = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+      return date + ' · ' + time;
     } catch (e) { return ''; }
   }
 
