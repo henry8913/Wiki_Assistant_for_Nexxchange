@@ -1,10 +1,11 @@
 from pathlib import Path
+import hashlib
+import re
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
-from starlette.responses import FileResponse
 
 from agno.os.app import AgentOS
 
@@ -30,12 +31,46 @@ agent_os = AgentOS(
 app = agent_os.get_app()
 
 static_dir = Path(__file__).parent / "static"
-if static_dir.exists():
-    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
-    @app.get("/chat")
+
+class NoCacheStaticFiles(StaticFiles):
+    """Serve static files telling the CDN to revalidate.
+
+    Cloudflare caches `.js`/`.css` for hours: without this, a deploy can leave
+    users with an old widget.
+    """
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
+
+
+def _asset_version() -> str:
+    """Short hash of the static assets, used to bust the CDN cache."""
+    digest = hashlib.sha256()
+    for name in ("widget.js", "widget.css"):
+        file = static_dir / name
+        if file.exists():
+            digest.update(file.read_bytes())
+    return digest.hexdigest()[:10]
+
+
+ASSET_VERSION = _asset_version()
+
+if static_dir.exists():
+    app.mount("/static", NoCacheStaticFiles(directory=str(static_dir)), name="static")
+
+    @app.get("/chat", response_class=HTMLResponse)
     async def chat_page():
-        return FileResponse(str(static_dir / "chat.html"))
+        html = (static_dir / "chat.html").read_text(encoding="utf-8")
+        # aggiunge ?v=<hash> così il browser/CDN scarica la versione nuova
+        html = re.sub(
+            r'(/static/(?:widget\.js|widget\.css))"',
+            rf'\1?v={ASSET_VERSION}"',
+            html,
+        )
+        return HTMLResponse(html)
 
     @app.post("/hooks/confluence")
     async def confluence_webhook(request: Request):
