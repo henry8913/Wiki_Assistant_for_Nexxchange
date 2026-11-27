@@ -96,6 +96,14 @@ POLL_MAX_MINUTES: int = int(_env("POLL_MAX_MINUTES", "30"))
 WEBHOOK_SECRET: str = _env("WEBHOOK_SECRET")
 
 # ---------------------------------------------------------------------------
+# Pannello admin (feedback / note di rilascio)
+# ---------------------------------------------------------------------------
+# Utenti separati da virgola nel formato utente:password
+# Esempio: ADMIN_USERS=henry:abc123,roman:def456
+# Se vuoto, /admin e' disattivato.
+ADMIN_USERS: str = _env("ADMIN_USERS", "")
+
+# ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
 APP_ENV: str = _env("APP_ENV", "development")

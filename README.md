@@ -325,6 +325,21 @@ nella risposta con `![descrizione](url)`. Le immagini sono servite da
 
 ---
 
+## 🔐 Pannello admin
+
+`/admin` raccoglie i feedback degli utenti (👍/👎 con commento) e serve a capire dove
+la wiki è debole. È protetto da **HTTP Basic Auth** con utenti separati:
+
+```env
+ADMIN_USERS=henry:password1,roman:password2
+```
+
+- URL: `https://wiki-assistant.henrydev.it/admin`
+- Se `ADMIN_USERS` è vuoto, il pannello è disattivato (401)
+- Le credenziali stanno solo nel `.env`, mai nel repository
+
+---
+
 ## 🚀 Deploy automatico
 
 A ogni push sul branch `main`, GitHub Actions esegue il deploy sul server di produzione:

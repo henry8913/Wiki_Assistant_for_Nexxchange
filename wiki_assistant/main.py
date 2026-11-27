@@ -1,5 +1,9 @@
+import base64
 import hashlib
 import re
+import secrets
+import time
+from html import escape as html_escape
 from pathlib import Path
 
 from fastapi import Request
@@ -10,7 +14,7 @@ from starlette.middleware.cors import CORSMiddleware
 from agno.os.app import AgentOS
 
 from wiki_assistant.agent import get_agent
-from wiki_assistant.config import APP_ENV, HOST, PORT, WEBHOOK_SECRET
+from wiki_assistant.config import ADMIN_USERS, APP_ENV, HOST, PORT, WEBHOOK_SECRET
 from wiki_assistant.db import session_db
 from wiki_assistant.knowledge import get_wiki_knowledge
 from wiki_assistant.webhooks import notify as notify_confluence_event
@@ -29,6 +33,33 @@ agent_os = AgentOS(
 )
 
 app = agent_os.get_app()
+
+
+def _admin_credentials() -> dict[str, str]:
+    users = {}
+    for pair in (ADMIN_USERS or "").split(","):
+        if ":" in pair:
+            user, _, password = pair.partition(":")
+            user, password = user.strip(), password.strip()
+            if user and password:
+                users[user] = password
+    return users
+
+
+def _admin_authorized(request: Request) -> bool:
+    users = _admin_credentials()
+    if not users:
+        return False
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("basic "):
+        return False
+    try:
+        decoded = base64.b64decode(header.split(" ", 1)[1]).decode("utf-8")
+    except Exception:
+        return False
+    user, _, password = decoded.partition(":")
+    expected = users.get(user)
+    return bool(expected) and secrets.compare_digest(password, expected)
 
 static_dir = Path(__file__).parent / "static"
 
@@ -130,6 +161,70 @@ if static_dir.exists():
             return JSONResponse({"ok": False, "error": "salvataggio non riuscito"}, status_code=500)
 
         return JSONResponse({"ok": True})
+
+    @app.get("/admin", response_class=HTMLResponse)
+    async def admin_page(request: Request):
+        """Pannello interno: feedback utenti e note di rilascio."""
+        from wiki_assistant.feedback import summary
+
+        if not _admin_authorized(request):
+            return HTMLResponse(
+                "<h1 style='font-family:sans-serif;padding:40px'>401 — credenziali richieste</h1>",
+                status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="Wiki Assistant Admin"'},
+            )
+
+        data = summary(100)
+        totals = data.get("totals", {})
+        up = totals.get("up", 0)
+        down = totals.get("down", 0)
+
+        rows = []
+        for item in data.get("latest_negative", []):
+            when = time.strftime("%d/%m/%Y %H:%M", time.localtime(item.get("ts") or 0))
+            question = html_escape(item.get("question") or "")
+            answer = html_escape((item.get("answer") or "")[:300])
+            comment = html_escape(item.get("comment") or "")
+            lang = html_escape(item.get("language") or "")
+            comment_html = f'<div class="comment">💬 {comment}</div>' if comment else ""
+            rows.append(
+                f'<div class="item">{comment_html}'
+                f'<div class="q">{question}</div>'
+                f'<div class="meta">{when} · {lang}</div>'
+                f'<div class="a">{answer}…</div></div>'
+            )
+
+        body = "".join(rows) or '<div class="empty">Nessun feedback negativo. 🎉</div>'
+
+        document = f"""<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Wiki Assistant</title>
+<style>
+ body{{margin:0;background:#f3f5f6;font-family:'Open Sans',Helvetica,Arial,sans-serif;color:#243b37}}
+ header{{background:#243b37;color:#fff;padding:18px 24px}}
+ h1{{margin:0;font-size:20px}}
+ .wrap{{max-width:900px;margin:0 auto;padding:20px}}
+ .stat{{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap}}
+ .pill{{background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:14px}}
+ .pill b{{font-size:20px;display:block}}
+ .item{{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid #e5484d}}
+ .comment{{background:#fff4e5;border:1px solid #ffd7a8;color:#8a5a00;border-radius:8px;padding:8px 10px;font-weight:600;margin-bottom:8px}}
+ .q{{font-weight:700;font-size:14.5px;margin-bottom:4px}}
+ .meta{{font-size:12px;color:#8a9a95;margin-bottom:6px}}
+ .a{{font-size:13px;color:#5c6773;line-height:1.5}}
+ .empty{{background:#fff;border-radius:12px;padding:30px;text-align:center;color:#6b7683}}
+</style></head><body>
+<header><h1>Admin · Wiki Assistant</h1></header>
+<div class="wrap">
+ <div class="stat">
+  <div class="pill">👍 Utili<b>{up}</b></div>
+  <div class="pill">👎 Non utili<b>{down}</b></div>
+ </div>
+ {body}
+</div></body></html>"""
+
+        return HTMLResponse(document, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/feedback")
     async def feedback_report(request: Request, limit: int = 20):

@@ -241,3 +241,10 @@ a.header-btn{text-decoration:none}
 @media (prefers-reduced-motion: reduce){
   *,*:before,*:after{animation:none!important;transition:none!important}
 }
+
+/* Commento sul feedback negativo */
+.ws-vote-comment{display:flex;gap:6px;width:100%;align-items:center;flex-wrap:wrap}
+.ws-vote-comment input{flex:1;min-width:140px;border:1px solid #dbe2e8;border-radius:8px;padding:6px 9px;font-family:Montserrat,Helvetica,Arial,sans-serif;font-size:12.5px;color:#323232;outline:none}
+.ws-vote-comment input:focus{border-color:#79CAF7;box-shadow:0 0 0 2px rgba(121,202,247,.25)}
+.ws-vote-send{background:#79CAF7;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.ws-vote-skip{background:transparent;color:#6b7683;border:none;font-family:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
