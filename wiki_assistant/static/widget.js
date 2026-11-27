@@ -758,6 +758,21 @@
     loadedVersion = currentAssetVersion();
     checkVersion();
     setInterval(checkVersion, 90000);
+
+    // Quando l'utente riapre l'app (o torna sulla scheda) controlliamo subito:
+    // chi ha una versione vecchia si aggiorna senza dover ricaricare a mano.
+    var lastCheck = 0;
+    function checkNow() {
+      if (Date.now() - lastCheck < 15000) return;
+      lastCheck = Date.now();
+      checkVersion();
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkNow();
+    });
+    window.addEventListener('focus', checkNow);
+    window.addEventListener('online', checkNow);
+    window.addEventListener('pageshow', checkNow);
   }
 
   // Feedback 👍/👎 (solo raccolta: non modifica da sola la knowledge base)
