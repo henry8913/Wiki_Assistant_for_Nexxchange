@@ -37,7 +37,7 @@
       update: 'Nuova versione disponibile',
       commentAsk: 'Cosa manca o cosa non torna? (facoltativo)',
       commentSend: 'Invia',
-      commentSkip: 'Salta'
+      commentCancel: 'Annulla'
     },
     en: {
       welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
@@ -59,7 +59,7 @@
       update: "New version available",
       commentAsk: "What is missing or wrong? (optional)",
       commentSend: "Send",
-      commentSkip: "Skip"
+      commentCancel: "Cancel"
     },
     fr: {
       welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
@@ -81,7 +81,7 @@
       update: "Nouvelle version disponible",
       commentAsk: "Que manque-t-il ou que ne va pas ? (facultatif)",
       commentSend: "Envoyer",
-      commentSkip: "Ignorer"
+      commentCancel: "Annuler"
     },
     de: {
       welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
@@ -103,7 +103,7 @@
       update: 'Neue Version verfügbar',
       commentAsk: 'Was fehlt oder stimmt nicht? (optional)',
       commentSend: 'Senden',
-      commentSkip: 'Überspringen'
+      commentCancel: 'Abbrechen'
     },
     nl: {
       welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
@@ -125,7 +125,7 @@
       update: 'Nieuwe versie beschikbaar',
       commentAsk: 'Wat ontbreekt of klopt niet? (optioneel)',
       commentSend: 'Verstuur',
-      commentSkip: 'Overslaan'
+      commentCancel: 'Annuleren'
     }
   };
 
@@ -840,61 +840,79 @@
       done = true;
       post(rating, comment);
       row.innerHTML = '';
+      row.classList.add('done');
       var thanks = document.createElement('span');
       thanks.className = 'ws-vote-thanks';
       thanks.textContent = T('voteThanks');
       row.appendChild(thanks);
-      row.classList.add('done');
+    }
+
+    function buildButtons() {
+      row.innerHTML = '';
+      row.classList.remove('done');
+
+      var up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'ws-vote-btn';
+      up.textContent = '👍';
+      up.title = 'Utile';
+      up.addEventListener('click', function (e) { e.stopPropagation(); finish('up', ''); });
+
+      var down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'ws-vote-btn';
+      down.textContent = '👎';
+      down.title = 'Non utile';
+      // NON invia subito: apre il campo per spiegare
+      down.addEventListener('click', function (e) { e.stopPropagation(); askComment(); });
+
+      row.appendChild(up);
+      row.appendChild(down);
     }
 
     function askComment() {
       row.innerHTML = '';
       var box = document.createElement('div');
       box.className = 'ws-vote-comment';
+
       var input = document.createElement('input');
       input.type = 'text';
       input.placeholder = T('commentAsk');
       input.maxLength = 500;
+
       var send = document.createElement('button');
       send.type = 'button';
       send.className = 'ws-vote-send';
       send.textContent = T('commentSend');
-      var skip = document.createElement('button');
-      skip.type = 'button';
-      skip.className = 'ws-vote-skip';
-      skip.textContent = T('commentSkip');
+      send.addEventListener('click', function (e) {
+        e.stopPropagation();
+        finish('down', input.value.trim());
+      });
 
-      send.addEventListener('click', function (e) { e.stopPropagation(); finish('down', input.value.trim()); });
-      skip.addEventListener('click', function (e) { e.stopPropagation(); finish('down', ''); });
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'ws-vote-skip';
+      cancel.textContent = T('commentCancel');
+      // annulla: nessun voto registrato, torna ai pollici
+      cancel.addEventListener('click', function (e) {
+        e.stopPropagation();
+        buildButtons();
+      });
+
       input.addEventListener('keydown', function (e) {
         e.stopPropagation();
         if (e.key === 'Enter') { e.preventDefault(); finish('down', input.value.trim()); }
-        if (e.key === 'Escape') { finish('down', ''); }
+        if (e.key === 'Escape') { buildButtons(); }
       });
 
       box.appendChild(input);
       box.appendChild(send);
-      box.appendChild(skip);
+      box.appendChild(cancel);
       row.appendChild(box);
       setTimeout(function () { try { input.focus(); } catch (e) {} }, 50);
     }
 
-    var up = document.createElement('button');
-    up.type = 'button';
-    up.className = 'ws-vote-btn';
-    up.textContent = '👍';
-    up.title = 'Utile';
-    up.addEventListener('click', function (e) { e.stopPropagation(); finish('up', ''); });
-
-    var down = document.createElement('button');
-    down.type = 'button';
-    down.className = 'ws-vote-btn';
-    down.textContent = '👎';
-    down.title = 'Non utile';
-    down.addEventListener('click', function (e) { e.stopPropagation(); askComment(); });
-
-    row.appendChild(up);
-    row.appendChild(down);
+    buildButtons();
     el.appendChild(row);
   }
 
