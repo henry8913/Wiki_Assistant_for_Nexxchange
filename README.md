@@ -132,7 +132,11 @@ Ogni fonte salva la propria **versione/fingerprint** nei metadati, quindi una nu
 - cancella i vecchi chunk e reinserisce quelli cambiati
 - aggiunge i nuovi file
 
-Le **descrizioni delle immagini** sono disattivate di default (`--with-images` per attivarle): sono centinaia di chunk molto generici che allungano l'ingestion e possono confondere la ricerca.
+Le **immagini** delle pagine vengono scaricate e descritte (max 3 per pagina, le più
+grandi) e allegate al chunk come `images: [{url, description}]`: così l'assistente può
+mostrarle dentro la risposta senza creare chunk extra che confonderebbero la ricerca.
+Sono servite pubblicamente su `/wiki-images/...` (nessun login Confluence richiesto).
+Per saltarle: `--no-images`.
 
 ### 📄 Documentazione PDF locale (`wiki_update/`)
 
@@ -288,6 +292,37 @@ Il widget appare in basso a destra e si apre senza coprire il contenuto della pa
 
 ---
 
+## 🌍 Multilingua
+
+L'assistente risponde in **italiano, inglese, francese, tedesco e olandese** (le lingue
+del wiki).
+
+- La lingua di default è quella del **browser** (`navigator.language`): un utente in
+  Francia apre la chat e riceve risposte in francese.
+- In alto c'è un **selettore lingua** (IT / EN / FR / DE / NL): la scelta viene
+  memorizzata nel browser e prevale su quella del browser.
+- Il widget invia la lingua con l'header `x-user-language`; il backend la passa
+  all'agente tramite le `dependencies`, che finiscono nel contesto del modello.
+- Se l'utente scrive chiaramente in un'altra lingua, l'assistente segue l'utente.
+
+---
+
+## 🖼️ Immagini nelle risposte
+
+Le guide del wiki sono piene di screenshot. Durante l'ingestion ogni pagina salva fino a
+**3 immagini** (le più grandi) con una descrizione generata da un modello vision:
+
+```json
+"images": [{"url": "/wiki-images/GOLIT/554238045/att1657765907.png",
+            "description": "Schermata del Database nominativi con la lista dei soci"}]
+```
+
+L'agente vede questo campo nel contesto e, quando è pertinente, inserisce l'immagine
+nella risposta con `![descrizione](url)`. Le immagini sono servite da
+`/wiki-images/...`, quindi si vedono anche senza essere loggati su Confluence.
+
+---
+
 ## 🚀 Deploy automatico
 
 A ogni push sul branch `main`, GitHub Actions esegue il deploy sul server di produzione:
@@ -372,8 +407,8 @@ docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --reset
 # Solo Confluence + PDF, senza il sito aziendale
 docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --no-website
 
-# Aggiungi anche le descrizioni delle immagini del wiki (più lento)
-docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --with-images
+# Salta le immagini del wiki (più veloce, risposte solo testo)
+docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --no-images
 
 # Ingerisci solo spazi specifici del wiki (salta sito)
 docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --spaces "GOLIT"
