@@ -164,6 +164,8 @@ La cartella è montata nel container (`./wiki_update:/app/wiki_update:ro`), quin
 | `OPENCODE_SESSION_ID` | ❌ | Header `x-opencode-session` richiesto dal piano Go |
 | `OPENCODE_USER_AGENT` | ❌ | User-Agent "coding agent" richiesto dal piano Go |
 | `CHAT_REASONING_EFFORT` | ❌ | Ragionamento del modello in chat (`none` = più veloce) |
+| `PUBLIC_BASE_URL` | ❌ | URL pubblico, usato per i link assoluti alle immagini |
+| `WEBHOOK_SECRET` | ❌ | Token del webhook Confluence (aggiornamento automatico) |
 | `VISION_MODEL` | ❌ | Modello per la descrizione delle immagini (default `deepseek-v4.1-flash`) |
 | `EMBEDDING_PROVIDER` | ❌ | `fastembed` (default, locale) oppure `openrouter` |
 | `EMBEDDING_MODEL` | ❌ | Modello di embedding locale multilingue |
