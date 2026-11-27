@@ -149,7 +149,52 @@ def set_status(feedback_id: int, resolved: bool, language: str = "", user: str =
         engine.dispose()
 
 
-def summary(limit: int = 100, status: str = "all", language: str = "all", q: str = "") -> dict:
+def clubs(limit: int = 50) -> list[dict]:
+    """Club presenti nei feedback, dal più frequente."""
+    ensure_table()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _table_name(conn)
+            rows = conn.execute(
+                text(
+                    f"SELECT club, count(*) FROM {name} "
+                    f"WHERE rating = 'down' AND coalesce(club, '') <> '' "
+                    f"GROUP BY club ORDER BY count(*) DESC, club ASC LIMIT :limit"
+                ),
+                {"limit": max(1, min(int(limit or 50), 200))},
+            ).fetchall()
+    finally:
+        engine.dispose()
+    return [{"name": c, "count": int(n)} for c, n in rows]
+
+
+def resolvers() -> list[str]:
+    """Chi ha già segnato qualcosa come risolto."""
+    ensure_table()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _table_name(conn)
+            rows = conn.execute(
+                text(
+                    f"SELECT DISTINCT resolved_by FROM {name} "
+                    f"WHERE coalesce(resolved_by, '') <> '' ORDER BY resolved_by"
+                )
+            ).fetchall()
+    finally:
+        engine.dispose()
+    return [r[0] for r in rows]
+
+
+def summary(
+    limit: int = 100,
+    status: str = "all",
+    language: str = "all",
+    q: str = "",
+    club: str = "all",
+    resolver: str = "all",
+) -> dict:
     """Riepilogo feedback, con filtri per stato e lingua."""
     ensure_table()
     try:
@@ -169,6 +214,15 @@ def summary(limit: int = 100, status: str = "all", language: str = "all", q: str
     if language and language != "all":
         where.append("language = :language")
         params["language"] = language
+    if club and club != "all":
+        where.append("club = :club")
+        params["club"] = club
+    if resolver and resolver != "all":
+        if resolver == "__none__":
+            where.append("coalesce(resolved_by, '') = ''")
+        else:
+            where.append("resolved_by = :resolver")
+            params["resolver"] = resolver
     if q:
         # % e _ sono wildcard SQL: se l'utente li digita vanno cercati alla lettera
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

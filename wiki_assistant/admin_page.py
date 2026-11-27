@@ -28,6 +28,8 @@ I18N = {
         "fResolved": "Risolti",
         "fAll": "Tutti",
         "lAll": "Tutte le lingue",
+        "clubAll": "Tutti i club",
+        "resolverAll": "Risolto da: tutti",
         "search": "Cerca…",
         "filter": "Filtra",
         "csv": "Scarica CSV",
@@ -53,6 +55,8 @@ I18N = {
         "fResolved": "Resolved",
         "fAll": "All",
         "lAll": "All languages",
+        "clubAll": "All clubs",
+        "resolverAll": "Resolved by: all",
         "search": "Search…",
         "filter": "Filter",
         "csv": "Download CSV",
@@ -78,6 +82,8 @@ I18N = {
         "fResolved": "Erledigt",
         "fAll": "Alle",
         "lAll": "Alle Sprachen",
+        "clubAll": "Alle Clubs",
+        "resolverAll": "Erledigt von: alle",
         "search": "Suchen…",
         "filter": "Filtern",
         "csv": "CSV herunterladen",
@@ -287,6 +293,10 @@ def render(
     lang: str,
     q: str,
     data: dict,
+    club: str = "all",
+    resolver: str = "all",
+    club_options: list | None = None,
+    resolver_options: list | None = None,
     db_error: bool = False,
     asset_version: str = "",
 ) -> str:
@@ -318,7 +328,10 @@ def render(
             extra = f' · {resolved_lang}' if resolved_lang else ""
             if resolved_by:
                 extra += f' {t["by"]} {resolved_by}'
-            status_html = f'<span class="chip done">{t["resolved"]}{extra}</span>'
+            status_html = (
+                f'<span class="chip done">{t["resolved"]}'
+                f'<span class="chip-extra">{escape(extra)}</span></span>'
+            )
 
         comment_html = f'<div class="comment">💬 {comment}</div>' if comment else ""
         who_bits = " · ".join(x for x in (reporter, club) if x)
@@ -347,6 +360,8 @@ def render(
                 f'<input type="hidden" name="status" value="{escape(status)}">'
                 f'<input type="hidden" name="lang_filter" value="{escape(lang)}">'
                 f'<input type="hidden" name="q" value="{escape(q)}">'
+                f'<input type="hidden" name="club_filter" value="{escape(club)}">'
+                f'<input type="hidden" name="resolver_filter" value="{escape(resolver)}">'
                 f'<select name="resolved_lang" title="{t["langFixed"]}" class="mini">{options}</select>'
                 f'<button type="submit" class="btn primary">{t["resolve"]}</button>'
                 f'</form>'
@@ -359,6 +374,8 @@ def render(
                 f'<input type="hidden" name="status" value="{escape(status)}">'
                 f'<input type="hidden" name="lang_filter" value="{escape(lang)}">'
                 f'<input type="hidden" name="q" value="{escape(q)}">'
+                f'<input type="hidden" name="club_filter" value="{escape(club)}">'
+                f'<input type="hidden" name="resolver_filter" value="{escape(resolver)}">'
                 f'<button type="submit" class="btn ghost">{t["reopen"]}</button>'
                 f'</form>'
             )
@@ -384,7 +401,33 @@ def render(
 
     initial = escape((user or "?")[:1].upper())
     csv_href = "/admin/export.csv?" + urlencode(
-        {"status": status, "lang": lang, "q": q, "v": asset_version or "1"}
+        {
+            "status": status,
+            "lang": lang,
+            "q": q,
+            "club": club,
+            "resolver": resolver,
+            "v": asset_version or "1",
+        }
+    )
+
+    clubs_list = list(club_options or [])
+    if club and club != "all" and club not in [c["name"] for c in clubs_list]:
+        clubs_list.append({"name": club, "count": 0})
+    club_html = "".join(
+        f'<option value="{escape(c["name"])}"'
+        f'{" selected" if c["name"] == club else ""}>'
+        f'{escape(c["name"])} ({c["count"]})</option>'
+        for c in clubs_list
+    )
+
+    resolvers_list = list(resolver_options or [])
+    if resolver and resolver != "all" and resolver not in resolvers_list:
+        resolvers_list.append(resolver)
+    resolver_html = "".join(
+        f'<option value="{escape(r)}"{" selected" if r == resolver else ""}>'
+        f'{t["resolverAll"].split(":")[0]}: {escape(r)}</option>'
+        for r in resolvers_list
     )
     error_banner = (
         '<div class="info err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -488,6 +531,8 @@ def render(
  .btn.ghost:hover{{background:#e8edf2}}
  .btn.mini{{height:32px;font-size:12px;padding:0 12px}}
  .bar .spacer{{flex:1}}
+ .bar .filters{{display:flex;gap:8px;flex-wrap:wrap}}
+ .bar .filters select{{max-width:200px;text-overflow:ellipsis}}
 
  /* ---------- feedback cards ---------- */
  .item{{background:#fff;border-radius:16px;padding:16px 18px;margin-bottom:12px;border-left:4px solid #e5484d;
@@ -501,6 +546,7 @@ def render(
  .chip{{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:4px 10px;border-radius:999px}}
  .chip.open{{background:#fdecec;color:#c8342f}}
  .chip.done{{background:#e8f6ee;color:#1f8a4c}}
+ .chip-extra{{text-transform:none;letter-spacing:0;font-weight:600;opacity:.9}}
  .lang{{font-size:10.5px;font-weight:700;color:#54606a;background:#f2f5f8;border-radius:7px;padding:3px 8px}}
  .when{{font-size:11px;color:#8d99a4;font-weight:500}}
  .reporter{{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#5b6b78;
@@ -538,6 +584,8 @@ def render(
    .stat .num{{font-size:19px}}
    .stat .lbl{{font-size:10.5px}}
    .bar{{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}}
+   .bar .filters{{grid-column:1 / -1;display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+   .bar .filters select{{width:100%;max-width:none}}
    .bar select{{width:100%}}
    .search-wrap{{grid-column:1 / -1}}
    .search-wrap input{{min-width:0}}
@@ -594,14 +642,22 @@ def render(
   </section>
 
   <form class="bar" method="get" action="/admin">
-    <select name="status" onchange="this.form.requestSubmit()">
-      {opt("open", status, t["fOpen"])}{opt("resolved", status, t["fResolved"])}{opt("all", status, t["fAll"])}
-    </select>
-    <select name="lang" onchange="this.form.requestSubmit()">
-      {opt("all", lang, t["lAll"])}
-      {opt("it", lang, "🇮🇹 IT")}{opt("en", lang, "🇬🇧 EN")}{opt("fr", lang, "🇫🇷 FR")}
-      {opt("de", lang, "🇩🇪 DE")}{opt("nl", lang, "🇳🇱 NL")}
-    </select>
+    <div class="filters">
+      <select name="status" onchange="this.form.requestSubmit()">
+        {opt("open", status, t["fOpen"])}{opt("resolved", status, t["fResolved"])}{opt("all", status, t["fAll"])}
+      </select>
+      <select name="lang" onchange="this.form.requestSubmit()">
+        {opt("all", lang, t["lAll"])}
+        {opt("it", lang, "🇮🇹 IT")}{opt("en", lang, "🇬🇧 EN")}{opt("fr", lang, "🇫🇷 FR")}
+        {opt("de", lang, "🇩🇪 DE")}{opt("nl", lang, "🇳🇱 NL")}
+      </select>
+      <select name="club" onchange="this.form.requestSubmit()">
+        {opt("all", club, t["clubAll"])}{club_html}
+      </select>
+      <select name="resolver" onchange="this.form.requestSubmit()">
+        {opt("all", resolver, t["resolverAll"])}{resolver_html}
+      </select>
+    </div>
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <input type="search" id="q" name="q" value="{escape(q)}" placeholder="{t["search"]}">

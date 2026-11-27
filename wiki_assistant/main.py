@@ -380,11 +380,20 @@ if static_dir.exists():
         return response
 
     @app.get("/admin", response_class=HTMLResponse)
-    async def admin_page(request: Request, status: str = "open", lang: str = "all", q: str = ""):
+    async def admin_page(
+        request: Request,
+        status: str = "open",
+        lang: str = "all",
+        q: str = "",
+        club: str = "all",
+        resolver: str = "all",
+    ):
         """Back-office: feedback, note di rilascio e conversazioni."""
         from fastapi.responses import RedirectResponse
 
         from wiki_assistant.admin_page import render as render_admin
+        from wiki_assistant.feedback import clubs as feedback_clubs
+        from wiki_assistant.feedback import resolvers as feedback_resolvers
         from wiki_assistant.feedback import summary
 
         user = _admin_user(request)
@@ -393,8 +402,12 @@ if static_dir.exists():
 
         ui = (request.cookies.get("wa_admin_lang") or "it").lower()[:2]
         db_error = False
+        club_options: list[dict] = []
+        resolver_options: list[str] = []
         try:
-            data = summary(100, status=status, language=lang, q=q)
+            data = summary(100, status=status, language=lang, q=q, club=club, resolver=resolver)
+            club_options = feedback_clubs()
+            resolver_options = feedback_resolvers()
         except Exception as exc:  # DB giù: meglio una pagina che un 500
             print(f"[admin] lettura feedback fallita: {exc}", flush=True)
             data = {"totals": {}, "open": 0, "resolved": 0, "latest_negative": []}
@@ -407,6 +420,10 @@ if static_dir.exists():
                 status=status,
                 lang=lang,
                 q=q,
+                club=club,
+                resolver=resolver,
+                club_options=club_options,
+                resolver_options=resolver_options,
                 data=data,
                 db_error=db_error,
                 asset_version=ASSET_VERSION,
@@ -415,7 +432,14 @@ if static_dir.exists():
         )
 
     @app.get("/admin/export.csv")
-    async def admin_export(request: Request, status: str = "all", lang: str = "all", q: str = ""):
+    async def admin_export(
+        request: Request,
+        status: str = "all",
+        lang: str = "all",
+        q: str = "",
+        club: str = "all",
+        resolver: str = "all",
+    ):
         """Scarica i feedback in CSV."""
         import csv
         import io
@@ -428,7 +452,7 @@ if static_dir.exists():
             return RedirectResponse(url="/admin/login", status_code=303)
 
         try:
-            data = summary(1000, status=status, language=lang, q=q)
+            data = summary(1000, status=status, language=lang, q=q, club=club, resolver=resolver)
         except Exception as exc:
             print(f"[admin] export CSV fallito: {exc}", flush=True)
             data = {"latest_negative": []}
@@ -500,8 +524,18 @@ if static_dir.exists():
 
         status_filter = str(form.get("status", "open"))[:16]
         lang_filter = str(form.get("lang_filter", "all"))[:8]
+        club_filter = str(form.get("club_filter", "all"))[:80]
+        resolver_filter = str(form.get("resolver_filter", "all"))[:80]
         search = str(form.get("q", ""))[:200]
-        query = urlencode({"status": status_filter, "lang": lang_filter, "q": search})
+        query = urlencode(
+            {
+                "status": status_filter,
+                "lang": lang_filter,
+                "q": search,
+                "club": club_filter,
+                "resolver": resolver_filter,
+            }
+        )
         return RedirectResponse(url=f"/admin?{query}", status_code=303)
 
     @app.get("/api/feedback")
