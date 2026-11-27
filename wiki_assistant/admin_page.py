@@ -1,5 +1,6 @@
 """Pagina del pannello admin (HTML server-side)."""
 
+import json
 import re
 from html import escape
 
@@ -17,8 +18,8 @@ I18N = {
     "it": {
         "subtitle": "Nexxchange · pannello interno",
         "logout": "Esci",
-        "back": "← Torna alla chat",
-        "lead": "Feedback lasciati dagli utenti. Servono a capire quale pagina della wiki va migliorata: l'assistente non cambia da solo.",
+        "chat": "Vai alla chat",
+        "lead": "Feedback lasciati dagli utenti. Mostra quale pagina della wiki va migliorata: l'assistente non cambia da solo.",
         "useful": "Risposte utili",
         "total": "Feedback negativi",
         "toReview": "Da rivedere",
@@ -28,6 +29,7 @@ I18N = {
         "fAll": "Tutti",
         "lAll": "Tutte le lingue",
         "search": "Cerca…",
+        "filter": "Filtra",
         "csv": "Scarica CSV",
         "context": "Vedi contesto della risposta",
         "openWiki": "Apri la pagina wiki",
@@ -41,7 +43,7 @@ I18N = {
     "en": {
         "subtitle": "Nexxchange · internal panel",
         "logout": "Log out",
-        "back": "← Back to chat",
+        "chat": "Go to chat",
         "lead": "Feedback left by users. It shows which wiki page needs improvement: the assistant does not change by itself.",
         "useful": "Useful answers",
         "total": "Negative feedback",
@@ -52,6 +54,7 @@ I18N = {
         "fAll": "All",
         "lAll": "All languages",
         "search": "Search…",
+        "filter": "Filter",
         "csv": "Download CSV",
         "context": "Show answer context",
         "openWiki": "Open wiki page",
@@ -65,7 +68,7 @@ I18N = {
     "de": {
         "subtitle": "Nexxchange · internes Panel",
         "logout": "Abmelden",
-        "back": "← Zurück zum Chat",
+        "chat": "Zum Chat",
         "lead": "Nutzer-Feedback. Zeigt, welche Wiki-Seite verbessert werden muss: der Assistent ändert sich nicht von selbst.",
         "useful": "Hilfreiche Antworten",
         "total": "Negatives Feedback",
@@ -76,6 +79,7 @@ I18N = {
         "fAll": "Alle",
         "lAll": "Alle Sprachen",
         "search": "Suchen…",
+        "filter": "Filtern",
         "csv": "CSV herunterladen",
         "context": "Antwortkontext anzeigen",
         "openWiki": "Wiki-Seite öffnen",
@@ -102,15 +106,7 @@ def _lang(code: str) -> tuple[str, str]:
     return LANG_INFO.get((code or "")[:2], ("", (code or "?").upper()[:2]))
 
 
-def render(
-    *,
-    user: str,
-    ui: str,
-    status: str,
-    lang: str,
-    q: str,
-    data: dict,
-) -> str:
+def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) -> str:
     t = I18N.get(ui if ui in I18N else "it", I18N["it"])
     totals = data.get("totals", {})
     up = totals.get("up", 0)
@@ -130,15 +126,17 @@ def render(
         resolved_by = escape(item.get("resolved_by") or "")
         wiki_link = extract_wiki_link(item.get("answer") or "")
 
-        status_html = (
-            f'<span class="st open">{t["toReview"]}</span>'
-            if is_open
-            else f'<span class="st done">{t["resolved"]}{" · " + resolved_lang if resolved_lang else ""}'
-                 f'{(" " + t["by"] + " " + resolved_by) if resolved_by else ""}</span>'
-        )
+        if is_open:
+            status_html = f'<span class="chip open">{t["toReview"]}</span>'
+        else:
+            extra = f' · {resolved_lang}' if resolved_lang else ""
+            if resolved_by:
+                extra += f' {t["by"]} {resolved_by}'
+            status_html = f'<span class="chip done">{t["resolved"]}{extra}</span>'
+
         comment_html = f'<div class="comment">💬 {comment}</div>' if comment else ""
         wiki_html = (
-            f'<a class="btn" href="{escape(wiki_link)}" target="_blank" rel="noopener">{t["openWiki"]}</a>'
+            f'<a class="btn ghost" href="{escape(wiki_link)}" target="_blank" rel="noopener">{t["openWiki"]}</a>'
             if wiki_link
             else ""
         )
@@ -154,8 +152,8 @@ def render(
                 f'<input type="hidden" name="status" value="{escape(status)}">'
                 f'<input type="hidden" name="lang_filter" value="{escape(lang)}">'
                 f'<input type="hidden" name="q" value="{escape(q)}">'
-                f'<select name="resolved_lang" title="{t["langFixed"]}">{options}</select>'
-                f'<button type="submit" class="btn ok">{t["resolve"]}</button>'
+                f'<select name="resolved_lang" title="{t["langFixed"]}" class="mini">{options}</select>'
+                f'<button type="submit" class="btn primary">{t["resolve"]}</button>'
                 f'</form>'
             )
         else:
@@ -166,20 +164,22 @@ def render(
                 f'<input type="hidden" name="status" value="{escape(status)}">'
                 f'<input type="hidden" name="lang_filter" value="{escape(lang)}">'
                 f'<input type="hidden" name="q" value="{escape(q)}">'
-                f'<button type="submit" class="btn">{t["reopen"]}</button>'
+                f'<button type="submit" class="btn ghost">{t["reopen"]}</button>'
                 f'</form>'
             )
 
         items_html.append(
-            f'<div class="item{"" if is_open else " done"}">'
-            f'<div class="head">{status_html}'
+            f'<article class="item{"" if is_open else " done"}">'
+            f'<div class="item-head">'
+            f'<div class="item-meta">{status_html}'
             f'<span class="lang">{flag} {code}</span>'
-            f'<span class="when">{when}</span>'
-            f'<span class="grow"></span>{wiki_html}{action}</div>'
+            f'<span class="when">{when}</span></div>'
+            f'<div class="item-actions">{wiki_html}{action}</div>'
+            f'</div>'
             f'{comment_html}'
             f'<div class="q">{question}</div>'
             f'<details><summary>{t["context"]}</summary><div class="a">{answer}</div></details>'
-            f'</div>'
+            f'</article>'
         )
 
     body = "".join(items_html) or f'<div class="empty">{t["empty"]}</div>'
@@ -187,128 +187,229 @@ def render(
     def opt(value: str, current: str, label: str) -> str:
         return f'<option value="{value}"{" selected" if value == current else ""}>{label}</option>'
 
-    import json as _json
+    initial = escape((user or "?")[:1].upper())
 
     return f"""<!DOCTYPE html>
 <html lang="{ui if ui in I18N else 'it'}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Wiki Assistant</title>
 <link rel="icon" href="/img/favicon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
 <style>
  *{{box-sizing:border-box}}
- body{{margin:0;background:#f3f5f6;font-family:'Montserrat',Helvetica,Arial,sans-serif;color:#323232}}
- header{{background:#323232;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}}
- .brand{{flex:1;min-width:140px}}
- .brand-t{{font-size:15px;font-weight:700;display:block}}
- .brand-s{{font-size:11px;opacity:.65;display:block;margin-top:1px}}
- .badge-admin{{background:#79CAF7;color:#0b2a3d;border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}}
- .icon-btn{{background:rgba(255,255,255,.12);border:none;color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}}
- .icon-btn:hover{{background:rgba(255,255,255,.22)}}
- .icon-btn svg{{width:15px;height:15px}}
- .icon-btn a{{display:flex;align-items:center;justify-content:center;color:#fff}}
- .link-btn{{background:rgba(255,255,255,.12);color:#fff;text-decoration:none;padding:7px 13px;border-radius:22px;font-size:12.5px;font-weight:600}}
- .link-btn:hover{{background:rgba(255,255,255,.22)}}
- .who{{font-size:12px;opacity:.75}}
- .spacer{{flex:1}}
- .ext{{opacity:.6;font-size:11px}}
- .link-btn.primary{{background:#79CAF7;color:#0b2a3d}}
- .link-btn.primary:hover{{filter:brightness(.95);background:#79CAF7}}
- select.ui-lang{{background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:8px;padding:7px 8px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}}
- select.ui-lang option{{background:#323232}}
- .wrap{{max-width:980px;margin:0 auto;padding:20px 16px 40px}}
- .lead{{font-size:13px;color:#5c6773;margin:0 0 14px}}
- .stat{{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}}
- .pill{{background:#fff;border-radius:14px;padding:11px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:12px;color:#5c6773}}
- .pill b{{font-size:19px;display:block;color:#323232;margin-top:2px}}
- form.bar{{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}}
- form.bar select,form.bar input[type=search]{{background:#fff;border:1px solid #dbe2e8;border-radius:10px;padding:8px 10px;font-family:inherit;font-size:13px;color:#323232}}
- form.bar input[type=search]{{flex:1;min-width:160px}}
- .btn{{background:#f1f4f7;color:#323232;border:none;border-radius:8px;padding:7px 12px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}}
- .btn:hover{{background:#e6ebf0}}
- .btn.ok{{background:#79CAF7;color:#fff}}
- .btn.ok:hover{{filter:brightness(.96)}}
- .item{{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid #e5484d}}
- .item.done{{border-left-color:#1f8a4c;opacity:.78}}
- .head{{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}}
- .st{{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:3px 9px;border-radius:20px}}
- .st.open{{background:#fdecec;color:#c8342f}}
- .st.done{{background:#e8f6ee;color:#1f8a4c}}
- .lang{{font-size:11px;font-weight:700;color:#5c6773;background:#f1f4f7;border-radius:6px;padding:2px 7px}}
- .when{{font-size:11.5px;color:#8a9a95}}
- .grow{{flex:1}}
- .comment{{background:#fff7e8;border:1px solid #ffd9a3;color:#8a5a00;border-radius:10px;padding:10px 12px;font-weight:600;font-size:13.5px;margin-bottom:8px;line-height:1.45}}
- .q{{font-weight:700;font-size:14.5px;line-height:1.4;margin-bottom:6px}}
- details summary{{cursor:pointer;font-size:12.5px;color:#1f6fd0;font-weight:600;outline:none;margin-top:4px}}
- .a{{margin-top:8px;background:#f7f9fa;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#4a5560;line-height:1.55;white-space:pre-wrap}}
- .inline{{display:inline-flex;gap:6px;align-items:center}}
- .inline select{{background:#fff;border:1px solid #dbe2e8;border-radius:8px;padding:5px 8px;font-family:inherit;font-size:12px;cursor:pointer}}
- .empty{{background:#fff;border-radius:14px;padding:34px;text-align:center;color:#6b7683;font-size:14px}}
- footer{{text-align:center;color:#8a9a95;font-size:11.5px;padding:12px 0 0}}
- /* pannelli */
- .panel{{position:fixed;inset:0;background:rgba(20,24,28,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}}
- .panel.open{{display:flex}}
- .panel-card{{background:#fff;border-radius:16px;width:100%;max-width:560px;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.28)}}
- .panel-head{{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #eef1f3}}
- .panel-head b{{font-size:16px}}
- .panel-close{{background:#f1f4f7;border:none;width:32px;height:32px;border-radius:50%;font-size:19px;cursor:pointer}}
- .panel-body{{overflow-y:auto;padding:12px 18px 18px}}
- .rel{{padding:10px 0;border-bottom:1px solid #f0f2f4;font-size:13px}}
- .rel:last-child{{border-bottom:none}}
- .rel-date{{font-weight:700;color:#27695f}}
- .rel-count{{background:#5a9e46;color:#fff;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700;margin-left:6px}}
- .rel-item{{margin-top:6px;color:#3a4550;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}}
- .tag{{font-size:9.5px;font-weight:700;background:#f1f4f7;color:#5c6773;border-radius:6px;padding:1px 6px}}
- .sess{{padding:10px 0;border-bottom:1px solid #f0f2f4;font-size:13px}}
- .sess:last-child{{border-bottom:none}}
- .sess-q{{font-weight:600;color:#323232;line-height:1.4}}
- .sess-meta{{font-size:11.5px;color:#8a9a95;margin-top:3px}}
+ html{{background:#eef2f5}}
+ body{{margin:0;min-height:100vh;font-family:'Montserrat',Helvetica,Arial,sans-serif;color:#2c3338;background:transparent}}
+ .page-bg{{position:fixed;inset:0;background-image:url('/img/background.jpg');background-size:cover;background-position:center;opacity:.35;pointer-events:none;z-index:-1}}
+
+ /* ---------- header ---------- */
+ header{{position:sticky;top:0;z-index:20;background:#2f3337;color:#fff;display:flex;align-items:center;gap:10px;
+        padding:11px 22px;box-shadow:0 1px 0 rgba(255,255,255,.07)}}
+ .brand{{display:flex;flex-direction:column;line-height:1.15;min-width:0}}
+ .brand-t{{font-size:15px;font-weight:700;letter-spacing:.1px}}
+ .brand-s{{font-size:10.5px;font-weight:500;color:rgba(255,255,255,.55);margin-top:2px}}
+ .badge-admin{{background:#79CAF7;color:#0b2a3d;border-radius:999px;padding:3px 10px;font-size:9.5px;font-weight:700;
+               letter-spacing:.9px;text-transform:uppercase;margin-left:4px}}
+ .actions{{margin-left:auto;display:flex;align-items:center;gap:8px}}
+ .icon-btn{{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.10);color:#fff;display:inline-flex;
+            align-items:center;justify-content:center;text-decoration:none;transition:background .2s,transform .12s}}
+ .icon-btn:hover{{background:rgba(255,255,255,.20)}}
+ .icon-btn:active{{transform:scale(.94)}}
+ .icon-btn svg{{width:16px;height:16px}}
+ select.ui-lang{{height:34px;border:none;border-radius:999px;background:rgba(255,255,255,.10);color:#fff;font-family:inherit;
+   font-size:11.5px;font-weight:700;letter-spacing:.5px;padding:0 28px 0 14px;cursor:pointer;appearance:none;
+   background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+   background-repeat:no-repeat;background-position:right 11px center;background-size:9px;transition:background-color .2s}}
+ select.ui-lang:hover{{background-color:rgba(255,255,255,.20)}}
+ select.ui-lang option{{background:#2f3337;color:#fff}}
+ .user{{display:flex;align-items:center;gap:8px;padding:0 4px}}
+ .avatar{{width:28px;height:28px;border-radius:50%;background:#79CAF7;color:#0b2a3d;display:flex;align-items:center;
+          justify-content:center;font-size:12px;font-weight:700}}
+ .user-name{{font-size:12.5px;font-weight:500;color:rgba(255,255,255,.9)}}
+ .hbtn{{height:34px;border-radius:999px;padding:0 15px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;
+        font-weight:600;text-decoration:none;border:none;cursor:pointer;transition:filter .2s,background .2s,transform .12s}}
+ .hbtn:active{{transform:scale(.97)}}
+ .hbtn.primary{{background:#79CAF7;color:#0b2a3d}}
+ .hbtn.primary:hover{{filter:brightness(.95)}}
+ .hbtn.ghost{{background:rgba(255,255,255,.10);color:#fff}}
+ .hbtn.ghost:hover{{background:rgba(255,255,255,.20)}}
+ .hbtn svg{{width:13px;height:13px}}
+
+ /* ---------- layout ---------- */
+ .wrap{{max-width:1000px;margin:0 auto;padding:26px 20px 56px}}
+ .lead{{font-size:13px;line-height:1.55;color:#5a6570;margin:0 0 18px;max-width:760px}}
+
+ .stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:16px}}
+ .stat{{background:#fff;border-radius:16px;padding:15px 17px;display:flex;align-items:center;gap:13px;
+        box-shadow:0 1px 2px rgba(20,30,40,.06),0 6px 18px rgba(20,30,40,.04)}}
+ .stat .ico{{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}}
+ .stat .ico.up{{background:#e8f6ee}} .stat .ico.down{{background:#fdecec}}
+ .stat .ico.open{{background:#fff5e3}} .stat .ico.done{{background:#e8f6ee}}
+ .stat .num{{font-size:21px;font-weight:700;line-height:1.1}}
+ .stat .lbl{{font-size:11px;font-weight:500;color:#7b8794;margin-top:2px}}
+
+ .bar{{background:#fff;border-radius:16px;padding:11px;display:flex;gap:9px;flex-wrap:wrap;align-items:center;
+       margin-bottom:16px;box-shadow:0 1px 2px rgba(20,30,40,.06),0 6px 18px rgba(20,30,40,.04)}}
+ .bar select,.bar input{{height:36px;border:1px solid #e3e8ee;border-radius:10px;background:#fff;font-family:inherit;
+       font-size:12.5px;color:#2c3338;padding:0 11px;transition:border-color .2s,box-shadow .2s}}
+ .bar select{{cursor:pointer;padding-right:24px;appearance:none;
+   background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8794' stroke-width='3'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+   background-repeat:no-repeat;background-position:right 8px center;background-size:9px}}
+ .bar input[type=search]{{flex:1;min-width:170px}}
+ .bar select:focus,.bar input:focus{{outline:none;border-color:#79CAF7;box-shadow:0 0 0 3px rgba(121,202,247,.22)}}
+ .btn{{height:36px;border-radius:10px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+       font-family:inherit;font-size:12.5px;font-weight:600;text-decoration:none;border:none;cursor:pointer;
+       transition:background .2s,filter .2s,transform .12s}}
+ .btn:active{{transform:scale(.98)}}
+ .btn.primary{{background:#79CAF7;color:#0b2a3d}}
+ .btn.primary:hover{{filter:brightness(.95)}}
+ .btn.ghost{{background:#f2f5f8;color:#3b464f}}
+ .btn.ghost:hover{{background:#e8edf2}}
+ .btn.mini{{height:32px;font-size:12px;padding:0 12px}}
+ .bar .spacer{{flex:1}}
+
+ /* ---------- feedback cards ---------- */
+ .item{{background:#fff;border-radius:16px;padding:16px 18px;margin-bottom:12px;border-left:4px solid #e5484d;
+        box-shadow:0 1px 2px rgba(20,30,40,.06),0 6px 18px rgba(20,30,40,.04)}}
+ .item.done{{border-left-color:#28a35c;background:#fbfdfc}}
+ .item-head{{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}}
+ .item-meta{{display:flex;align-items:center;gap:7px;flex-wrap:wrap}}
+ .item-actions{{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap}}
+ .chip{{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:4px 10px;border-radius:999px}}
+ .chip.open{{background:#fdecec;color:#c8342f}}
+ .chip.done{{background:#e8f6ee;color:#1f8a4c}}
+ .lang{{font-size:10.5px;font-weight:700;color:#54606a;background:#f2f5f8;border-radius:7px;padding:3px 8px}}
+ .when{{font-size:11px;color:#8d99a4;font-weight:500}}
+ .comment{{background:#fff8ea;border:1px solid #ffe0b3;color:#8a5a00;border-radius:12px;padding:11px 13px;
+           font-weight:600;font-size:13px;line-height:1.5;margin-bottom:10px}}
+ .q{{font-weight:700;font-size:14.5px;line-height:1.45;color:#22292e}}
+ details summary{{cursor:pointer;font-size:12px;color:#5b6b78;font-weight:600;outline:none;margin-top:8px;
+                  list-style:none;display:inline-flex;align-items:center;gap:5px}}
+ details summary::-webkit-details-marker{{display:none}}
+ details summary:before{{content:"▸";font-size:11px;color:#9aa7b2;transition:transform .2s}}
+ details[open] summary:before{{transform:rotate(90deg)}}
+ .a{{margin-top:9px;background:#f6f8fa;border-radius:12px;padding:12px 14px;font-size:12.5px;color:#4b5862;
+     line-height:1.6;white-space:pre-wrap}}
+ .inline{{display:inline-flex;gap:7px;align-items:center}}
+ select.mini{{height:32px;border:1px solid #e3e8ee;border-radius:9px;background:#fff;font-family:inherit;font-size:12px;
+   color:#2c3338;padding:0 9px;cursor:pointer}}
+ .empty{{background:#fff;border-radius:16px;padding:44px 20px;text-align:center;color:#7b8794;font-size:13.5px;
+         box-shadow:0 1px 2px rgba(20,30,40,.06)}}
+ footer{{text-align:center;color:#8d99a4;font-size:11px;padding:18px 0 0}}
+
+ @media(max-width:720px){{
+   header{{flex-wrap:wrap;padding:10px 14px;gap:8px}}
+   .actions{{width:100%;justify-content:flex-end;gap:7px}}
+   .user-name{{display:none}}
+   .wrap{{padding:18px 14px 40px}}
+   .bar{{padding:10px}}
+   .bar input[type=search]{{min-width:100%}}
+ }}
+ @media (prefers-reduced-motion: reduce){{*{{animation:none!important;transition:none!important}}}}
 </style></head><body>
+<div class="page-bg"></div>
+
 <header>
   <div class="brand">
     <span class="brand-t">Wiki Assistant</span>
     <span class="brand-s">{t["subtitle"]}</span>
   </div>
   <span class="badge-admin">Admin</span>
-  <span class="spacer"></span>
-  <a class="icon-btn" href="{GITHUB_URL}" target="_blank" rel="noopener" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
-  <select class="ui-lang" id="ui-lang">
-    {opt("it", ui, "IT")}{opt("en", ui, "EN")}{opt("de", ui, "DE")}
-  </select>
-  <span class="who">{escape(user)}</span>
-  <a class="link-btn primary" href="/chat" target="_blank" rel="noopener">{t["back"]} <span class="ext">↗</span></a>
-  <a class="link-btn" href="/admin/logout">{t["logout"]}</a>
+  <div class="actions">
+    <a class="icon-btn" href="{GITHUB_URL}" target="_blank" rel="noopener" title="GitHub">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+    <select class="ui-lang" id="ui-lang" aria-label="Language">
+      {opt("it", ui, "IT")}{opt("en", ui, "EN")}{opt("de", ui, "DE")}
+    </select>
+    <span class="user"><span class="avatar">{initial}</span><span class="user-name">{escape(user)}</span></span>
+    <a class="hbtn primary" href="/chat" target="_blank" rel="noopener">{t["chat"]}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </a>
+    <a class="hbtn ghost" href="/admin/logout">{t["logout"]}</a>
+  </div>
 </header>
-<div class="wrap">
- <p class="lead">{t["lead"]}</p>
- <div class="stat">
-  <div class="pill">👍 {t["useful"]}<b>{up}</b></div>
-  <div class="pill">👎 {t["total"]}<b>{down}</b></div>
-  <div class="pill">🕓 {t["toReview"]}<b>{open_count}</b></div>
-  <div class="pill">✅ {t["resolved"]}<b>{resolved_count}</b></div>
- </div>
- <form class="bar" method="get" action="/admin">
-  <select name="status" onchange="this.form.submit()">
-    {opt("open", status, t["fOpen"])}{opt("resolved", status, t["fResolved"])}{opt("all", status, t["fAll"])}
-  </select>
-  <select name="lang" onchange="this.form.submit()">
-    {opt("all", lang, t["lAll"])}
-    {opt("it", lang, "🇮🇹 IT")}{opt("en", lang, "🇬🇧 EN")}{opt("fr", lang, "🇫🇷 FR")}
-    {opt("de", lang, "🇩🇪 DE")}{opt("nl", lang, "🇳🇱 NL")}
-  </select>
-  <input type="search" name="q" value="{escape(q)}" placeholder="{t["search"]}">
-  <button class="btn" type="submit">{t["search"]}</button>
-  <a class="btn" href="/admin/export.csv?status={escape(status)}&lang={escape(lang)}&q={escape(q)}">{t["csv"]}</a>
- </form>
- {body}
- <footer>{t["footer"]}</footer>
-</div>
 
+<main class="wrap">
+  <p class="lead">{t["lead"]}</p>
 
+  <section class="stats">
+    <div class="stat"><div class="ico up">👍</div><div><div class="num" data-count="{up}">{up}</div><div class="lbl">{t["useful"]}</div></div></div>
+    <div class="stat"><div class="ico down">👎</div><div><div class="num" data-count="{down}">{down}</div><div class="lbl">{t["total"]}</div></div></div>
+    <div class="stat"><div class="ico open">🕓</div><div><div class="num" data-count="{open_count}">{open_count}</div><div class="lbl">{t["toReview"]}</div></div></div>
+    <div class="stat"><div class="ico done">✅</div><div><div class="num" data-count="{resolved_count}">{resolved_count}</div><div class="lbl">{t["resolved"]}</div></div></div>
+  </section>
+
+  <form class="bar" method="get" action="/admin">
+    <select name="status" onchange="this.form.submit()">
+      {opt("open", status, t["fOpen"])}{opt("resolved", status, t["fResolved"])}{opt("all", status, t["fAll"])}
+    </select>
+    <select name="lang" onchange="this.form.submit()">
+      {opt("all", lang, t["lAll"])}
+      {opt("it", lang, "🇮🇹 IT")}{opt("en", lang, "🇬🇧 EN")}{opt("fr", lang, "🇫🇷 FR")}
+      {opt("de", lang, "🇩🇪 DE")}{opt("nl", lang, "🇳🇱 NL")}
+    </select>
+    <input type="search" name="q" value="{escape(q)}" placeholder="{t["search"]}">
+    <button class="btn primary" type="submit">{t["filter"]}</button>
+    <span class="spacer"></span>
+    <a class="btn ghost" href="/admin/export.csv?status={escape(status)}&amp;lang={escape(lang)}&amp;q={escape(q)}">{t["csv"]}</a>
+  </form>
+
+  {body}
+  <footer>{t["footer"]}</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
 <script>
 document.getElementById('ui-lang').addEventListener('change', function () {{
   document.cookie = 'wa_admin_lang=' + this.value + ';path=/;max-age=31536000;samesite=lax';
   location.reload();
 }});
+
+(function () {{
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!window.anime || reduce) return;
+
+  anime({{
+    targets: '.stat',
+    opacity: [0, 1],
+    translateY: [10, 0],
+    delay: anime.stagger(55),
+    duration: 420,
+    easing: 'easeOutQuad'
+  }});
+
+  anime({{
+    targets: '.bar, .lead',
+    opacity: [0, 1],
+    delay: anime.stagger(70, {{start: 120}}),
+    duration: 380,
+    easing: 'easeOutQuad'
+  }});
+
+  anime({{
+    targets: 'article.item',
+    opacity: [0, 1],
+    translateY: [14, 0],
+    delay: anime.stagger(45, {{start: 220}}),
+    duration: 460,
+    easing: 'easeOutCubic'
+  }});
+
+  document.querySelectorAll('[data-count]').forEach(function (el) {{
+    var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+    if (!target) return;
+    var obj = {{ v: 0 }};
+    anime({{
+      targets: obj,
+      v: target,
+      round: 1,
+      duration: 900,
+      easing: 'easeOutExpo',
+      update: function () {{ el.textContent = obj.v; }},
+      complete: function () {{ el.textContent = target; }}
+    }});
+  }});
+}})();
 </script>
 </body></html>"""
