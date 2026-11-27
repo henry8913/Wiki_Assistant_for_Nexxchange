@@ -237,7 +237,10 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
 
  /* ---------- layout ---------- */
  .wrap{{max-width:1000px;margin:0 auto;padding:26px 20px 56px}}
- .lead{{font-size:13px;line-height:1.55;color:#5a6570;margin:0 0 18px;max-width:760px}}
+ .info{{display:flex;gap:11px;align-items:flex-start;background:rgba(255,255,255,.86);border:1px solid #e6ecf1;
+        border-radius:14px;padding:12px 15px;margin:0 0 16px;box-shadow:0 1px 2px rgba(20,30,40,.05)}}
+ .info svg{{width:17px;height:17px;flex-shrink:0;color:#2b7fb8;margin-top:1px}}
+ .info p{{margin:0;font-size:12.8px;line-height:1.55;color:#39434c;font-weight:500}}
 
  .stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-bottom:16px}}
  .stat{{background:#fff;border-radius:16px;padding:15px 17px;display:flex;align-items:center;gap:13px;
@@ -255,11 +258,17 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
  .bar select{{cursor:pointer;padding-right:24px;appearance:none;
    background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8794' stroke-width='3'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
    background-repeat:no-repeat;background-position:right 8px center;background-size:9px}}
- .bar input[type=search]{{flex:1;min-width:170px}}
+ .search-wrap{{position:relative;flex:1;min-width:170px;display:flex;align-items:center}}
+ .search-wrap svg{{position:absolute;left:12px;width:15px;height:15px;color:#9aa7b2;pointer-events:none}}
+ .search-wrap input{{width:100%;padding-left:35px}}
+ .search-clear{{position:absolute;right:8px;width:22px;height:22px;border:none;border-radius:50%;background:#eef2f5;
+   color:#5b6b78;font-size:13px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center}}
+ .search-clear.show{{display:flex}}
+ .search-clear:hover{{background:#e2e8ee}}
  .bar select:focus,.bar input:focus{{outline:none;border-color:#79CAF7;box-shadow:0 0 0 3px rgba(121,202,247,.22)}}
  .btn{{height:36px;border-radius:10px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
        font-family:inherit;font-size:12.5px;font-weight:600;text-decoration:none;border:none;cursor:pointer;
-       transition:background .2s,filter .2s,transform .12s}}
+       white-space:nowrap;transition:background .2s,filter .2s,transform .12s}}
  .btn:active{{transform:scale(.98)}}
  .btn.primary{{background:#79CAF7;color:#0b2a3d}}
  .btn.primary:hover{{filter:brightness(.95)}}
@@ -270,7 +279,9 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
 
  /* ---------- feedback cards ---------- */
  .item{{background:#fff;border-radius:16px;padding:16px 18px;margin-bottom:12px;border-left:4px solid #e5484d;
-        box-shadow:0 1px 2px rgba(20,30,40,.06),0 6px 18px rgba(20,30,40,.04)}}
+        box-shadow:0 1px 2px rgba(20,30,40,.06),0 6px 18px rgba(20,30,40,.04);
+        transition:box-shadow .2s ease,transform .2s ease}}
+ .item:hover{{box-shadow:0 4px 10px rgba(20,30,40,.08),0 14px 30px rgba(20,30,40,.06);transform:translateY(-1px)}}
  .item.done{{border-left-color:#28a35c;background:#fbfdfc}}
  .item-head{{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}}
  .item-meta{{display:flex;align-items:center;gap:7px;flex-wrap:wrap}}
@@ -295,16 +306,35 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
    color:#2c3338;padding:0 9px;cursor:pointer}}
  .empty{{background:#fff;border-radius:16px;padding:44px 20px;text-align:center;color:#7b8794;font-size:13.5px;
          box-shadow:0 1px 2px rgba(20,30,40,.06)}}
- footer{{text-align:center;color:#8d99a4;font-size:11px;padding:18px 0 0}}
+ footer{{display:flex;align-items:center;justify-content:center;gap:7px;color:#55606b;font-size:11.5px;
+          font-weight:500;padding:20px 0 0}}
+ footer svg{{width:13px;height:13px;opacity:.65;flex-shrink:0}}
 
  @media(max-width:720px){{
-   header{{flex-wrap:wrap;padding:10px 14px;gap:8px}}
-   .actions{{width:100%;justify-content:flex-end;gap:7px}}
-   .user-name{{display:none}}
-   .wrap{{padding:18px 14px 40px}}
-   .bar{{padding:10px}}
-   .bar input[type=search]{{min-width:100%}}
+   header{{flex-wrap:wrap;padding:10px 14px;gap:9px}}
+   .badge-admin{{margin-left:auto}}
+   .actions{{width:100%;justify-content:space-between;gap:6px}}
+   .user{{display:none}}
+   .hbtn{{padding:0 13px}}
+   .wrap{{padding:18px 13px 40px}}
+   .stats{{grid-template-columns:1fr 1fr;gap:9px}}
+   .stat{{padding:12px 13px;gap:10px}}
+   .stat .ico{{width:34px;height:34px;font-size:15px}}
+   .stat .num{{font-size:19px}}
+   .stat .lbl{{font-size:10.5px}}
+   .bar{{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}}
+   .bar select{{width:100%}}
+   .search-wrap{{grid-column:1 / -1}}
+   .search-wrap input{{min-width:0}}
+   .bar .btn.primary{{width:100%}}
+   .bar .spacer{{display:none}}
+   .item{{padding:14px}}
+   .item-actions{{margin-left:0;width:100%;display:grid;grid-template-columns:1fr;gap:8px}}
+   .item-actions > .btn{{width:100%}}
+   .item-actions .inline{{display:grid;grid-template-columns:auto 1fr;gap:8px}}
+   .item-actions .inline .btn{{width:100%}}
  }}
+ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{{outline:2px solid #56b9f1;outline-offset:2px}}
  @media (prefers-reduced-motion: reduce){{*{{animation:none!important;transition:none!important}}}}
 </style></head><body>
 <div class="page-bg"></div>
@@ -331,7 +361,10 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
 </header>
 
 <main class="wrap">
-  <p class="lead">{t["lead"]}</p>
+  <div class="info">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+    <p>{t["lead"]}</p>
+  </div>
 
   <section class="stats">
     <div class="stat"><div class="ico up">👍</div><div><div class="num" data-count="{up}">{up}</div><div class="lbl">{t["useful"]}</div></div></div>
@@ -349,14 +382,21 @@ def render(*, user: str, ui: str, status: str, lang: str, q: str, data: dict) ->
       {opt("it", lang, "🇮🇹 IT")}{opt("en", lang, "🇬🇧 EN")}{opt("fr", lang, "🇫🇷 FR")}
       {opt("de", lang, "🇩🇪 DE")}{opt("nl", lang, "🇳🇱 NL")}
     </select>
-    <input type="search" name="q" value="{escape(q)}" placeholder="{t["search"]}">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="search" id="q" name="q" value="{escape(q)}" placeholder="{t["search"]}">
+      <button type="button" class="search-clear" id="q-clear" aria-label="Clear">&times;</button>
+    </div>
     <button class="btn primary" type="submit">{t["filter"]}</button>
     <span class="spacer"></span>
     <a class="btn ghost" href="/admin/export.csv?status={escape(status)}&amp;lang={escape(lang)}&amp;q={escape(q)}">{t["csv"]}</a>
   </form>
 
   {body}
-  <footer>{t["footer"]}</footer>
+  <footer>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    <span>{t["footer"]}</span>
+  </footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
@@ -365,6 +405,23 @@ document.getElementById('ui-lang').addEventListener('change', function () {{
   document.cookie = 'wa_admin_lang=' + this.value + ';path=/;max-age=31536000;samesite=lax';
   location.reload();
 }});
+
+(function () {{
+  var q = document.getElementById('q'), clearBtn = document.getElementById('q-clear');
+  function syncClear() {{ if (clearBtn) clearBtn.classList.toggle('show', !!(q && q.value)); }}
+  if (q && clearBtn) {{
+    syncClear();
+    q.addEventListener('input', syncClear);
+    clearBtn.addEventListener('click', function () {{ q.value = ''; syncClear(); q.focus(); }});
+  }}
+  document.querySelectorAll('details').forEach(function (d) {{
+    d.addEventListener('toggle', function () {{
+      var body = d.querySelector('.a');
+      if (!body || !d.open || !window.anime) return;
+      anime({{ targets: body, opacity: [0, 1], translateY: [-5, 0], duration: 240, easing: 'easeOutQuad' }});
+    }});
+  }});
+}})();
 
 (function () {{
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
