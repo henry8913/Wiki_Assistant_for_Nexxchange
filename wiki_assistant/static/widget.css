@@ -180,3 +180,9 @@ body{font-family:Montserrat,Helvetica,Arial,sans-serif;color:#323232;margin:0;pa
 .ws-rel-title a:hover{border-bottom-color:#243b37}
 
 @media(max-width:480px){#ws-news{padding:0}.ws-news-card{max-width:100%;max-height:100vh;height:100vh;border-radius:0}}
+
+/* Pulsante GitHub nell'header */
+.ws-gh-btn{background:rgba(255,255,255,.12);border:none;color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;text-decoration:none;transition:background .2s}
+.ws-gh-btn:hover{background:rgba(255,255,255,.2)}
+.ws-gh-btn svg{width:15px;height:15px}
+a.header-btn{text-decoration:none}
