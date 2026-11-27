@@ -385,6 +385,20 @@ Ingestion → Run workflow**.
 Quando un commit contiene file in `wiki_update/`, il workflow di deploy lancia la
 formazione subito dopo aver riavviato il bot. Quindi basta committare il PDF.
 
+### L'assistente resta online
+
+La formazione gira in un **processo separato**: il bot continua a rispondere e le
+nuove informazioni sono **già attive alla domanda successiva** — nessun riavvio e
+nessun refresh della pagina.
+
+- Le conversazioni non si perdono mai (sono nel database e nel browser).
+- Un **lock condiviso** impedisce che due formazioni partano insieme (poller,
+  webhook e comando manuale si mettono in fila).
+- Quando una formazione finisce, chi ha la chat aperta vede un avviso discreto
+  *"📚 Wiki aggiornato: le nuove informazioni sono già attive"*.
+- L'unico stop reale è ~10-20 secondi durante un **deploy di codice**; il widget
+  riprova da solo.
+
 ### Riepilogo
 
 | Cosa cambia | Come viene rilevato | Quando |

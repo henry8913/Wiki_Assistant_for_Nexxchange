@@ -191,13 +191,22 @@ def ingest_all(
 
 
 def _mark_done() -> None:
-    """Segna l'ora dell'ultima formazione completata (la usa la UI)."""
+    """Segna l'ora dell'ultima formazione completata.
+
+    - `.last_ingest_done` la legge la UI per mostrare "Wiki aggiornato"
+    - `.last_ingest` è il cooldown del poller: dopo una formazione (anche
+      manuale) non ne parte un'altra per almeno 30 minuti
+    """
+    import time as _time
+
     from wiki_assistant.ingest_lock import LOCK_FILE
 
-    try:
-        (LOCK_FILE.parent / ".last_ingest_done").write_text(str(__import__("time").time()))
-    except Exception:
-        pass
+    now = _time.time()
+    for name in (".last_ingest_done", ".last_ingest"):
+        try:
+            (LOCK_FILE.parent / name).write_text(str(now))
+        except Exception:
+            pass
 
 
 def clear_knowledge_base() -> None:
