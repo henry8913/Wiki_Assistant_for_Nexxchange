@@ -316,11 +316,13 @@ def _run(args) -> None:
     # Note di rilascio: cosa è cambiato in questa formazione
     from wiki_assistant.changelog import record_release
 
+    # I PDF caricati a mano NON compaiono nelle note di rilascio (restano
+    # comunque nella knowledge base).
     release = record_release(
         added=page_changes.get("added"),
         updated=page_changes.get("updated"),
         removed=removed_items,
-        pdfs=pdf_changes,
+        pdfs=None,
         website=website_changes,
     )
     if release:

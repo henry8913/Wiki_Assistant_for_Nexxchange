@@ -574,7 +574,6 @@
     (rel.added || []).forEach(function (x) { items.push({ kind: 'added', title: x.title, space: x.space, url: x.url }); });
     (rel.updated || []).forEach(function (x) { items.push({ kind: 'updated', title: x.title, space: x.space, url: x.url }); });
     (rel.removed || []).forEach(function (x) { items.push({ kind: 'removed', title: x.title, space: x.space, url: x.url }); });
-    (rel.pdfs || []).forEach(function (name) { items.push({ kind: 'added', title: name, space: 'PDF', url: '' }); });
     if (rel.website) items.push({ kind: 'updated', title: 'nexxchange.com', space: 'WEB', url: 'https://www.nexxchange.com' });
     return items;
   }
