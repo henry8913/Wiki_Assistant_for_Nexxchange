@@ -184,9 +184,11 @@ def ingest_all(
                     "space": page.space_key,
                     "url": page.source_url,
                 }
+                # Solo modifiche reali: una ri-indicizzazione forzata di una
+                # pagina invariata non e' una novita'.
                 if stored_version is None:
                     added_items.append(item)
-                else:
+                elif str(stored_version) != str(page.version):
                     updated_items.append(item)
                 print("ok" + (" (updated)" if stored_version is not None else ""))
                 slow = {k: round(v, 1) for k, v in timings.items() if v > 1}

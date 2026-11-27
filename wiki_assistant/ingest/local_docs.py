@@ -107,7 +107,8 @@ def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> lis
                 skip_if_exists=True,
             )
             inserted += 1
-            changed.append(source_file)
+            if stored != file_hash:
+                changed.append(source_file)
             print("ok")
         except Exception as exc:
             print(f"errore: {exc}")
