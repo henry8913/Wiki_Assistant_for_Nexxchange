@@ -28,6 +28,9 @@ class ConfluenceCrawler:
     def __init__(self, spaces: Optional[list[str]] = None):
         self.base_url = WIKI_BASE_URL.rstrip("/")
         self.spaces = spaces if spaces else WIKI_SPACES
+        # Spaces that could not be crawled: their stored pages must not be
+        # treated as "deleted" by the cleanup step.
+        self.failed_spaces: set[str] = set()
         auth_str = f"{WIKI_EMAIL}:{WIKI_API_TOKEN}"
         self.auth_header = {
             "Authorization": f"Basic {base64.b64encode(auth_str.encode()).decode()}"
@@ -247,6 +250,7 @@ class ConfluenceCrawler:
                         f"  ⚠️  Space '{space_key}' non accessibile "
                         f"({status}) — salto"
                     )
+                    self.failed_spaces.add(space_key)
                     result[space_key] = []
                     continue
                 raise
@@ -255,6 +259,7 @@ class ConfluenceCrawler:
                     f"  ⚠️  Space '{space_key}' non raggiungibile "
                     f"({type(exc).__name__}) — salto"
                 )
+                self.failed_spaces.add(space_key)
                 result[space_key] = []
                 continue
             print(f"  Found {len(pages)} pages in {space_key}")

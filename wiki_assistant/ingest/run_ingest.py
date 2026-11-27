@@ -9,6 +9,7 @@ from wiki_assistant.ingest.confluence import ConfluenceCrawler, WikiPage
 from wiki_assistant.ingest.image_descriptor import describe_image
 from wiki_assistant.ingest.image_handler import download_page_images
 from wiki_assistant.ingest.local_docs import ingest_local_pdfs
+from wiki_assistant.ingest.prune import prune_orphan_pages
 from wiki_assistant.ingest.run_ingest_website import ingest_website
 from wiki_assistant.knowledge import get_wiki_knowledge
 
@@ -294,6 +295,23 @@ if __name__ == "__main__":
     try:
         pages_by_space = crawler.get_all_pages_for_all_spaces()
         ingest_all(pages_by_space, force=args.force, with_images=args.with_images)
+
+        # Clean up chunks of pages that no longer exist. Only on a full crawl:
+        # a partial run (--spaces) must not delete the other spaces.
+        if not args.spaces:
+            total_pages = sum(len(p) for p in pages_by_space.values())
+            if total_pages:
+                removed = prune_orphan_pages(
+                    valid_page_ids={
+                        page.id for pages in pages_by_space.values() for page in pages
+                    },
+                    crawled_spaces=set(pages_by_space),
+                    failed_spaces=crawler.failed_spaces,
+                )
+                if removed:
+                    print(f"🧹 Rimossi {removed} chunk di pagine non più nel wiki.")
+            else:
+                print("⚠️  Nessuna pagina trovata: salto la pulizia.")
     finally:
         crawler.close()
 

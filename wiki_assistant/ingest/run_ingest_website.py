@@ -6,6 +6,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from wiki_assistant.knowledge import get_wiki_knowledge
+from wiki_assistant.ingest.prune import prune_orphan_website
 
 BASE_URL = "https://www.nexxchange.com"
 VISITED = set()
@@ -121,6 +122,11 @@ def ingest_website(force: bool = False) -> int:
     pages = _crawl(BASE_URL, BASE_URL, MAX_PAGES)
     print(f"\nCrawled {len(pages)} pages, inserting into knowledge base...")
     inserted = _insert_into_kb(pages, force=force)
+
+    # URLs that are no longer crawled must not stay in the knowledge base.
+    if pages:
+        prune_orphan_website({url for url, _ in pages})
+
     print(f"\n✅ Website: {inserted} pagine aggiornate/inserite su {len(pages)}.")
     return inserted
 

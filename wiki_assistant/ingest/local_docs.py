@@ -5,6 +5,7 @@ from agno.knowledge.chunking.document import DocumentChunking
 from agno.knowledge.reader.pdf_reader import PDFReader
 
 from wiki_assistant.knowledge import get_wiki_knowledge
+from wiki_assistant.ingest.prune import prune_orphan_pdfs
 
 DEFAULT_DIR = Path("wiki_update")
 
@@ -56,11 +57,15 @@ def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> int
         return 0
 
     pdfs = sorted(directory.glob("*.pdf"))
+    print(f"\n=== PDF locali ({len(pdfs)} file in '{directory}') ===")
+
+    # PDFs deleted from the folder must disappear from the knowledge base too.
+    prune_orphan_pdfs({p.name for p in pdfs})
+
     if not pdfs:
-        print(f"\n📂 Nessun PDF in '{directory}'.")
+        print(f"📂 Nessun PDF in '{directory}'.")
         return 0
 
-    print(f"\n=== PDF locali ({len(pdfs)} file in '{directory}') ===")
     kb = get_wiki_knowledge()
     inserted = 0
     skipped = 0

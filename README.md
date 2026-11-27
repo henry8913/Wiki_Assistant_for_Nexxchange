@@ -211,16 +211,23 @@ Ci sono **tre livelli**, a seconda di cosa ti serve:
 
 | Comando | Cosa fa | Quando usarlo |
 |---|---|---|
-| `run_ingest` | aggiorna **solo** i documenti nuovi o cambiati | uso quotidiano |
+| `run_ingest` | aggiorna i documenti nuovi/cambiati e **rimuove** quelli che non esistono più | uso quotidiano |
 | `run_ingest --force` | ri-embedda **tutti** i documenti esistenti | se sospetti che qualcosa non sia stato preso |
-| `run_ingest --reset` | **svuota** la knowledge base e ricostruisce **da zero** | quando vuoi la certezza assoluta |
+| `run_ingest --reset` | **svuota** la knowledge base e ricostruisce **da zero** | ripartenza totale |
 
-`--reset` è quello che serve per essere sicuri al 100%: elimina tutti i chunk (compresi
-quelli di pagine che nel frattempo sono state cancellate dal wiki) e li rigenera da capo.
-Le conversazioni salvate degli utenti non vengono toccate.
+La pulizia automatica è la parte importante: a ogni run l'ingestion confronta il wiki
+con quello che ha in memoria e **cancella i chunk orfani** — pagine eliminate da
+Confluence, PDF tolti da `wiki_update/`, URL del sito che non esistono più. Così
+l'assistente non risponde mai con informazioni che non ci sono più.
+
+Per sicurezza la pulizia:
+- non tocca le conversazioni salvate degli utenti
+- salta gli spazi che in quel momento non sono raggiungibili (404, timeout)
+- non viene eseguita sulle run parziali (`--spaces`)
+
+`--reset` resta il "bottone nucleare" per quando vuoi ripartire davvero da zero:
 
 ```bash
-# la formazione "pulita" da zero
 docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest --reset
 ```
 
