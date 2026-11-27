@@ -60,6 +60,87 @@ async def _security_headers(request, call_next):
 
 ADMIN_COOKIE = "wa_admin"
 ADMIN_SESSION_SECONDS = 8 * 3600
+ADMIN_UI_LANGS = ("it", "en", "fr", "de", "nl")
+
+LOGIN_I18N = {
+    "it": {
+        "title": "Accedi",
+        "sub": "pannello interno",
+        "h1": "Accedi",
+        "lead": "Pannello interno: feedback degli utenti e stato della wiki.",
+        "user": "Utente",
+        "pass": "Password",
+        "enter": "Entra",
+        "back": "← Torna alla chat",
+        "footer": "Accesso riservato al team Nexxchange.",
+        "err1": "Utente o password non corretti.",
+        "err2": "Troppi tentativi. Riprova tra qualche minuto.",
+    },
+    "en": {
+        "title": "Sign in",
+        "sub": "internal panel",
+        "h1": "Sign in",
+        "lead": "Internal panel: user feedback and wiki status.",
+        "user": "Username",
+        "pass": "Password",
+        "enter": "Sign in",
+        "back": "← Back to chat",
+        "footer": "Access restricted to the Nexxchange team.",
+        "err1": "Wrong username or password.",
+        "err2": "Too many attempts. Try again in a few minutes.",
+    },
+    "fr": {
+        "title": "Connexion",
+        "sub": "panneau interne",
+        "h1": "Connexion",
+        "lead": "Panneau interne : retours des utilisateurs et état du wiki.",
+        "user": "Utilisateur",
+        "pass": "Mot de passe",
+        "enter": "Se connecter",
+        "back": "← Retour au chat",
+        "footer": "Accès réservé à l'équipe Nexxchange.",
+        "err1": "Utilisateur ou mot de passe incorrect.",
+        "err2": "Trop de tentatives. Réessayez dans quelques minutes.",
+    },
+    "de": {
+        "title": "Anmelden",
+        "sub": "internes Panel",
+        "h1": "Anmelden",
+        "lead": "Internes Panel: Nutzer-Feedback und Wiki-Status.",
+        "user": "Benutzer",
+        "pass": "Passwort",
+        "enter": "Anmelden",
+        "back": "← Zurück zum Chat",
+        "footer": "Zugang nur für das Nexxchange-Team.",
+        "err1": "Benutzername oder Passwort falsch.",
+        "err2": "Zu viele Versuche. Bitte in einigen Minuten erneut versuchen.",
+    },
+    "nl": {
+        "title": "Inloggen",
+        "sub": "intern paneel",
+        "h1": "Inloggen",
+        "lead": "Intern paneel: feedback van gebruikers en wikistatus.",
+        "user": "Gebruiker",
+        "pass": "Wachtwoord",
+        "enter": "Inloggen",
+        "back": "← Terug naar de chat",
+        "footer": "Alleen toegankelijk voor het Nexxchange-team.",
+        "err1": "Gebruiker of wachtwoord onjuist.",
+        "err2": "Te veel pogingen. Probeer het over enkele minuten opnieuw.",
+    },
+}
+
+
+def _admin_lang(request: Request) -> str:
+    """Lingua del pannello: cookie, poi lingua del browser, poi italiano."""
+    cookie = (request.cookies.get("wa_admin_lang") or "").lower()[:2]
+    if cookie in LOGIN_I18N:
+        return cookie
+    for part in (request.headers.get("accept-language") or "").split(","):
+        code = part.split(";")[0].strip().lower()[:2]
+        if code in LOGIN_I18N:
+            return code
+    return "it"
 
 
 def _admin_credentials() -> dict[str, str]:
@@ -279,14 +360,16 @@ if static_dir.exists():
         return JSONResponse({"ok": True})
 
     LOGIN_HTML = """<!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8">
+<html lang="__LANG__"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Accedi · Wiki Assistant Admin</title>
+<title>__TITLE__ · Wiki Assistant Admin</title>
 <link rel="icon" href="/img/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
 <style>
  *{box-sizing:border-box}
- body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#f3f5f6;font-family:'Montserrat',Helvetica,Arial,sans-serif;color:#323232}
+ body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#f3f5f6;background-image:url('/img/background.jpg');background-size:cover;background-position:center;background-attachment:fixed;font-family:'Montserrat',Helvetica,Arial,sans-serif;color:#323232}
+ body:before{content:"";position:fixed;inset:0;background:rgba(243,245,246,.82);z-index:0;pointer-events:none}
+ header,div.wrap,footer{position:relative;z-index:1}
  header{background:#323232;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
  .brand-t{font-size:15px;font-weight:700;display:block}
  .brand-s{font-size:11px;opacity:.65;display:block;margin-top:1px}
@@ -294,51 +377,94 @@ if static_dir.exists():
  .back{margin-left:auto;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;padding:8px 14px;border-radius:22px;font-size:12.5px;font-weight:600}
  .back:hover{background:rgba(255,255,255,.2)}
  .wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
- .card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);padding:28px;width:100%;max-width:380px}
+ .card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.10);padding:28px;width:100%;max-width:380px}
  h1{margin:0 0 6px;font-size:19px}
- p.sub{margin:0 0 20px;font-size:13px;color:#6b7683}
+ p.sub{margin:0 0 20px;font-size:13px;color:#5f6b76}
  label{display:block;font-size:12px;font-weight:600;color:#5c6773;margin-bottom:6px}
  input{width:100%;border:1px solid #dbe2e8;border-radius:10px;padding:11px 12px;font-family:inherit;font-size:14px;color:#323232;outline:none;margin-bottom:14px}
  input:focus{border-color:#79CAF7;box-shadow:0 0 0 3px rgba(121,202,247,.25)}
  button{width:100%;background:#79CAF7;color:#fff;border:none;border-radius:10px;padding:12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
  button:hover{filter:brightness(.96)}
  .err{background:#fdecec;color:#c8342f;border:1px solid #f6d3d2;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:14px}
- footer{text-align:center;font-size:11.5px;color:#8a9a95;padding:14px}
+ footer{text-align:center;font-size:11.5px;color:#6b7683;padding:14px}
+ .langs{display:flex;justify-content:center;gap:4px;margin-top:16px;border-top:1px solid #eef1f4;padding-top:12px}
+ .langs a{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-decoration:none;color:#8d99a4;padding:4px 7px;border-radius:6px}
+ .langs a:hover{background:#f2f5f8;color:#3b464f}
+ .langs a.on{background:#eaf6fe;color:#1c6ea4}
 </style></head><body>
 <header>
-  <div><span class="brand-t">Wiki Assistant</span><span class="brand-s">Nexxchange · pannello interno</span></div>
+  <div><span class="brand-t">Wiki Assistant</span><span class="brand-s">Nexxchange · __SUB__</span></div>
   <span class="badge-admin">Admin</span>
-  <a class="back" href="/chat">← Torna alla chat</a>
+  <a class="back" href="/chat">__BACK__</a>
 </header>
 <div class="wrap">
   <form class="card" method="post" action="/admin/login">
-    <h1>Accedi</h1>
-    <p class="sub">Pannello interno: feedback e note di rilascio.</p>
-    {error}
-    <label for="u">Utente</label>
+    <h1>__H1__</h1>
+    <p class="sub">__LEAD__</p>
+    __ERROR__
+    <label for="u">__USER__</label>
     <input id="u" name="username" autocomplete="username" autofocus required>
-    <label for="p">Password</label>
+    <label for="p">__PASS__</label>
     <input id="p" name="password" type="password" autocomplete="current-password" required>
-    <button type="submit">Entra</button>
+    <button type="submit">__ENTER__</button>
+    <div class="langs">__LANGS__</div>
   </form>
 </div>
-<footer>Accesso riservato al team Nexxchange.</footer>
+<footer>__FOOTER__</footer>
 </body></html>"""
 
-    @app.get("/admin/login", response_class=HTMLResponse)
-    async def admin_login_page(request: Request, err: str = ""):
-        if _admin_user(request):
-            from fastapi.responses import RedirectResponse
-
-            return RedirectResponse(url="/admin", status_code=303)
+    def _login_html(ui: str, err: str = "") -> str:
+        t = LOGIN_I18N.get(ui, LOGIN_I18N["it"])
         if err == "2":
-            error = '<div class="err">Troppi tentativi. Riprova tra qualche minuto.</div>'
+            error = f'<div class="err">{t["err2"]}</div>'
         elif err:
-            error = '<div class="err">Utente o password non corretti.</div>'
+            error = f'<div class="err">{t["err1"]}</div>'
         else:
             error = ""
+        langs = "".join(
+            f'<a href="/admin/login?lang={code}"'
+            f'{" class=\'on\'" if code == ui else ""}>{code.upper()}</a>'
+            for code in ADMIN_UI_LANGS
+        )
+        html = LOGIN_HTML
+        for key, value in (
+            ("__LANG__", ui),
+            ("__TITLE__", html_escape(t["title"])),
+            ("__SUB__", html_escape(t["sub"])),
+            ("__H1__", html_escape(t["h1"])),
+            ("__LEAD__", html_escape(t["lead"])),
+            ("__USER__", html_escape(t["user"])),
+            ("__PASS__", html_escape(t["pass"])),
+            ("__ENTER__", html_escape(t["enter"])),
+            ("__BACK__", html_escape(t["back"])),
+            ("__FOOTER__", html_escape(t["footer"])),
+            ("__ERROR__", error),
+            ("__LANGS__", langs),
+        ):
+            html = html.replace(key, value)
+        return html
+
+    @app.get("/admin/login", response_class=HTMLResponse)
+    async def admin_login_page(request: Request, err: str = "", lang: str = ""):
+        from fastapi.responses import RedirectResponse
+
+        choice = (lang or "").lower()[:2]
+        if choice in LOGIN_I18N:
+            redirect = RedirectResponse(url="/admin/login", status_code=303)
+            redirect.set_cookie(
+                "wa_admin_lang",
+                choice,
+                max_age=31536000,
+                httponly=False,
+                secure=_admin_cookie_secure(),
+                samesite="lax",
+                path="/",
+            )
+            return redirect
+        if _admin_user(request):
+            return RedirectResponse(url="/admin", status_code=303)
         return HTMLResponse(
-            LOGIN_HTML.replace("{error}", error),
+            _login_html(_admin_lang(request), err),
             headers={"Cache-Control": "no-store"},
         )
 
@@ -400,7 +526,7 @@ if static_dir.exists():
         if not user:
             return RedirectResponse(url="/admin/login", status_code=303)
 
-        ui = (request.cookies.get("wa_admin_lang") or "it").lower()[:2]
+        ui = _admin_lang(request)
         db_error = False
         club_options: list[dict] = []
         resolver_options: list[str] = []

@@ -96,6 +96,60 @@ I18N = {
         "footer": "Wiki-Änderungen werden vom Assistenten innerhalb von ~30 Minuten übernommen.",
         "langFixed": "Sprache korrigiert",
     },
+    "fr": {
+        "subtitle": "Nexxchange · panneau interne",
+        "logout": "Déconnexion",
+        "chat": "Aller au chat",
+        "lead": "Retours laissés par les utilisateurs. Ils montrent quelle page du wiki doit être améliorée : l'assistant ne change pas tout seul.",
+        "useful": "Réponses utiles",
+        "total": "Retours négatifs",
+        "toReview": "À vérifier",
+        "resolved": "Résolus",
+        "fOpen": "À vérifier",
+        "fResolved": "Résolus",
+        "fAll": "Tous",
+        "lAll": "Toutes les langues",
+        "clubAll": "Tous les clubs",
+        "resolverAll": "Résolu par : tous",
+        "search": "Rechercher…",
+        "filter": "Filtrer",
+        "csv": "Télécharger CSV",
+        "context": "Voir le contexte de la réponse",
+        "openWiki": "Ouvrir la page wiki",
+        "resolve": "Marquer résolu",
+        "reopen": "Réouvrir",
+        "by": "par",
+        "empty": "Aucun retour avec ces filtres. 🎉",
+        "footer": "Les modifications du wiki sont prises en compte par l'assistant sous ~30 minutes.",
+        "langFixed": "Langue corrigée",
+    },
+    "nl": {
+        "subtitle": "Nexxchange · intern paneel",
+        "logout": "Uitloggen",
+        "chat": "Naar de chat",
+        "lead": "Feedback van gebruikers. Het laat zien welke wikipagina verbeterd moet worden: de assistent verandert niet vanzelf.",
+        "useful": "Nuttige antwoorden",
+        "total": "Negatieve feedback",
+        "toReview": "Te bekijken",
+        "resolved": "Opgelost",
+        "fOpen": "Te bekijken",
+        "fResolved": "Opgelost",
+        "fAll": "Alle",
+        "lAll": "Alle talen",
+        "clubAll": "Alle clubs",
+        "resolverAll": "Opgelost door: alle",
+        "search": "Zoeken…",
+        "filter": "Filteren",
+        "csv": "CSV downloaden",
+        "context": "Antwoordcontext bekijken",
+        "openWiki": "Wikipagina openen",
+        "resolve": "Als opgelost markeren",
+        "reopen": "Heropenen",
+        "by": "door",
+        "empty": "Geen feedback met deze filters. 🎉",
+        "footer": "Wijzigingen in de wiki worden binnen ~30 minuten door de assistent overgenomen.",
+        "langFixed": "Taal gecorrigeerd",
+    },
 }
 
 
@@ -617,7 +671,7 @@ def render(
       <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
     </a>
     <select class="ui-lang" id="ui-lang" aria-label="Language">
-      {opt("it", ui, "IT")}{opt("en", ui, "EN")}{opt("de", ui, "DE")}
+      {opt("it", ui, "IT")}{opt("en", ui, "EN")}{opt("fr", ui, "FR")}{opt("de", ui, "DE")}{opt("nl", ui, "NL")}
     </select>
     <span class="user"><span class="avatar">{initial}</span><span class="user-name">{escape(user)}</span></span>
     <a class="hbtn primary" href="/chat" target="_blank" rel="noopener">{t["chat"]}
