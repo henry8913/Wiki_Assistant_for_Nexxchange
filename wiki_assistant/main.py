@@ -301,9 +301,7 @@ if static_dir.exists():
         from fastapi.responses import RedirectResponse
 
         from wiki_assistant.admin_page import render as render_admin
-        from wiki_assistant.changelog import recent_releases
         from wiki_assistant.feedback import summary
-        from wiki_assistant.sessions import recent_sessions
 
         user = _admin_user(request)
         if not user:
@@ -320,8 +318,6 @@ if static_dir.exists():
                 lang=lang,
                 q=q,
                 data=data,
-                releases=recent_releases(10),
-                sessions=recent_sessions(30),
             ),
             headers={"Cache-Control": "no-store"},
         )

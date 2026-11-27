@@ -36,13 +36,7 @@ I18N = {
         "by": "da",
         "empty": "Nessun feedback con questi filtri. 🎉",
         "footer": "Le modifiche alla wiki vengono riprese dall'assistente entro ~30 minuti.",
-        "releases": "Note di rilascio",
-        "sessions": "Conversazioni",
-        "noReleases": "Nessuna release recente.",
-        "noSessions": "Nessuna conversazione recente.",
-        "exchanges": "scambi",
         "langFixed": "Lingua sistemata",
-        "close": "Chiudi",
     },
     "en": {
         "subtitle": "Nexxchange · internal panel",
@@ -66,13 +60,7 @@ I18N = {
         "by": "by",
         "empty": "No feedback with these filters. 🎉",
         "footer": "Wiki changes are picked up by the assistant within ~30 minutes.",
-        "releases": "Release notes",
-        "sessions": "Conversations",
-        "noReleases": "No recent releases.",
-        "noSessions": "No recent conversations.",
-        "exchanges": "exchanges",
         "langFixed": "Language fixed",
-        "close": "Close",
     },
     "de": {
         "subtitle": "Nexxchange · internes Panel",
@@ -96,13 +84,7 @@ I18N = {
         "by": "von",
         "empty": "Kein Feedback mit diesen Filtern. 🎉",
         "footer": "Wiki-Änderungen werden vom Assistenten innerhalb von ~30 Minuten übernommen.",
-        "releases": "Versionshinweise",
-        "sessions": "Gespräche",
-        "noReleases": "Keine neuen Releases.",
-        "noSessions": "Keine neuen Gespräche.",
-        "exchanges": "Austausch",
         "langFixed": "Sprache korrigiert",
-        "close": "Schließen",
     },
 }
 
@@ -128,8 +110,6 @@ def render(
     lang: str,
     q: str,
     data: dict,
-    releases: list[dict],
-    sessions: list[dict],
 ) -> str:
     t = I18N.get(ui if ui in I18N else "it", I18N["it"])
     totals = data.get("totals", {})
@@ -230,6 +210,10 @@ def render(
  .link-btn{{background:rgba(255,255,255,.12);color:#fff;text-decoration:none;padding:7px 13px;border-radius:22px;font-size:12.5px;font-weight:600}}
  .link-btn:hover{{background:rgba(255,255,255,.22)}}
  .who{{font-size:12px;opacity:.75}}
+ .spacer{{flex:1}}
+ .ext{{opacity:.6;font-size:11px}}
+ .link-btn.primary{{background:#79CAF7;color:#0b2a3d}}
+ .link-btn.primary:hover{{filter:brightness(.95);background:#79CAF7}}
  select.ui-lang{{background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:8px;padding:7px 8px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}}
  select.ui-lang option{{background:#323232}}
  .wrap{{max-width:980px;margin:0 auto;padding:20px 16px 40px}}
@@ -286,15 +270,14 @@ def render(
     <span class="brand-s">{t["subtitle"]}</span>
   </div>
   <span class="badge-admin">Admin</span>
+  <span class="spacer"></span>
   <a class="icon-btn" href="{GITHUB_URL}" target="_blank" rel="noopener" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
-  <button class="icon-btn" id="btn-releases" title="{t["releases"]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>
-  <button class="icon-btn" id="btn-sessions" title="{t["sessions"]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></button>
   <select class="ui-lang" id="ui-lang">
     {opt("it", ui, "IT")}{opt("en", ui, "EN")}{opt("de", ui, "DE")}
   </select>
   <span class="who">{escape(user)}</span>
+  <a class="link-btn primary" href="/chat" target="_blank" rel="noopener">{t["back"]} <span class="ext">↗</span></a>
   <a class="link-btn" href="/admin/logout">{t["logout"]}</a>
-  <a class="link-btn" href="/chat">{t["back"]}</a>
 </header>
 <div class="wrap">
  <p class="lead">{t["lead"]}</p>
@@ -321,76 +304,11 @@ def render(
  <footer>{t["footer"]}</footer>
 </div>
 
-<div class="panel" id="panel-releases">
-  <div class="panel-card">
-    <div class="panel-head"><b>{t["releases"]}</b><button class="panel-close" data-close="panel-releases">&times;</button></div>
-    <div class="panel-body" id="releases-body"></div>
-  </div>
-</div>
-<div class="panel" id="panel-sessions">
-  <div class="panel-card">
-    <div class="panel-head"><b>{t["sessions"]}</b><button class="panel-close" data-close="panel-sessions">&times;</button></div>
-    <div class="panel-body" id="sessions-body"></div>
-  </div>
-</div>
 
 <script>
-var T = {{
-  noReleases: {_json.dumps(t["noReleases"])},
-  noSessions: {_json.dumps(t["noSessions"])},
-  exchanges: {_json.dumps(t["exchanges"])}
-}};
-
-function openPanel(id) {{ document.getElementById(id).classList.add('open'); }}
-function closePanel(id) {{ document.getElementById(id).classList.remove('open'); }}
-document.querySelectorAll('.panel-close').forEach(function (b) {{
-  b.addEventListener('click', function () {{ closePanel(b.dataset.close); }});
-}});
-document.querySelectorAll('.panel').forEach(function (p) {{
-  p.addEventListener('click', function (e) {{ if (e.target === p) p.classList.remove('open'); }});
-}});
-
 document.getElementById('ui-lang').addEventListener('change', function () {{
   document.cookie = 'wa_admin_lang=' + this.value + ';path=/;max-age=31536000;samesite=lax';
   location.reload();
-}});
-
-document.getElementById('btn-releases').addEventListener('click', function () {{
-  openPanel('panel-releases');
-  var body = document.getElementById('releases-body');
-  if (body.dataset.loaded) return;
-  fetch('/api/releases?limit=10').then(function (r) {{ return r.json(); }}).then(function (d) {{
-    var list = d.releases || [];
-    if (!list.length) {{ body.innerHTML = '<div class="rel">' + T.noReleases + '</div>'; return; }}
-    var html = '';
-    list.forEach(function (rel) {{
-      var items = [].concat(rel.added || [], rel.updated || [], rel.removed || []);
-      html += '<div class="rel"><span class="rel-date">' + rel.date + '</span><span class="rel-count">' + items.length + '</span>';
-      items.slice(0, 12).forEach(function (it) {{
-        html += '<div class="rel-item"><span class="tag">' + (it.space || '') + '</span>' + (it.title || '') + '</div>';
-      }});
-      html += '</div>';
-    }});
-    body.innerHTML = html;
-    body.dataset.loaded = '1';
-  }});
-}});
-
-document.getElementById('btn-sessions').addEventListener('click', function () {{
-  openPanel('panel-sessions');
-  var body = document.getElementById('sessions-body');
-  if (body.dataset.loaded) return;
-  fetch('/api/sessions?limit=30').then(function (r) {{ return r.json(); }}).then(function (d) {{
-    var list = d.sessions || [];
-    if (!list.length) {{ body.innerHTML = '<div class="sess">' + T.noSessions + '</div>'; return; }}
-    var html = '';
-    list.forEach(function (s) {{
-      html += '<div class="sess"><div class="sess-q">' + (s.question || '—') + '</div>' +
-              '<div class="sess-meta">' + s.when + ' · ' + s.exchanges + ' ' + T.exchanges + '</div></div>';
-    }});
-    body.innerHTML = html;
-    body.dataset.loaded = '1';
-  }});
 }});
 </script>
 </body></html>"""
