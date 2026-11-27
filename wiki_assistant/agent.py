@@ -37,7 +37,7 @@ def get_agent() -> Agent:
             # search misses questions like "cosa sono i Platzhalter".
             knowledge_retriever=wiki_retriever,
             add_knowledge_to_context=True,
-            search_knowledge=True,
+            search_knowledge=False,
             add_datetime_to_context=True,
             # La lingua scelta dall'utente arriva qui (dependencies.language).
             add_dependencies_to_context=True,
@@ -46,7 +46,7 @@ def get_agent() -> Agent:
                 "Sei un assistente specializzato nel manuale GolfSuite di Nexxchange (https://www.nexxchange.com).",
                 "PRIORITÀ ASSOLUTA: cerco SEMPRE prima nella mia knowledge base del wiki.",
                 "Le informazioni del wiki mi vengono già fornite nel contesto: le uso e rispondo subito.",
-                "Posso fare AL MASSIMO UNA ricerca con search_knowledge_base, e solo se il contesto non basta. Mai più di una.",
+                "Le informazioni necessarie sono già nel contesto: non serve cercare altrove.",
                 "Se trovo le info nel wiki: rispondo in modo chiaro e completo spiegando con parole mie (non copio e incollo). Alla fine metto il link.",
                 "Se NON trovo le info nel wiki: rispondo comunque con le mie conoscenze, ma lo dico chiaramente: 'Nota: questa informazione non l'ho trovata nel wiki, te la spiego in base a quello che so.'",
                 "Se ho info parziali dal wiki: completo con quello che so e indico cosa ho preso dal wiki e cosa no.",

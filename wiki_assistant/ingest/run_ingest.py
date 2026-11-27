@@ -168,7 +168,7 @@ def ingest_all(
                             images_meta.append(
                                 {
                                     "url": _served_image_url(img_path),
-                                    "description": description,
+                                    "description": description[:180].strip(),
                                 }
                             )
 

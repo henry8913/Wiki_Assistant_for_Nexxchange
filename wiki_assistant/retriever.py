@@ -111,6 +111,25 @@ def _lexical_docs(terms: list[str], limit: int, db_url: str = DATABASE_URL):
     ]
 
 
+MAX_IMAGE_DESCRIPTION = 180
+
+
+def _trim_images(meta_data: dict) -> dict:
+    """Le descrizioni lunghe gonfiano il contesto: ne basta una sintesi."""
+    images = meta_data.get("images")
+    if not images:
+        return meta_data
+    trimmed = []
+    for image in images[:3]:
+        description = str(image.get("description") or "")
+        if len(description) > MAX_IMAGE_DESCRIPTION:
+            description = description[:MAX_IMAGE_DESCRIPTION].rstrip() + "..."
+        trimmed.append({"url": image.get("url", ""), "description": description})
+    meta_data = dict(meta_data)
+    meta_data["images"] = trimmed
+    return meta_data
+
+
 def wiki_retriever(agent=None, query: str = "", num_documents: int | None = None, **kwargs):
     """Return the wiki documents most relevant to ``query``."""
     from wiki_assistant.knowledge import get_wiki_knowledge
@@ -128,13 +147,19 @@ def wiki_retriever(agent=None, query: str = "", num_documents: int | None = None
             seen.add(key)
             results.append(doc_dict)
 
-    for doc in _lexical_docs(_query_terms(query), 3):
+    for doc in _lexical_docs(_query_terms(query), 2):
         add(doc)
 
     try:
         for doc in kb.search(query, max_results=max(limit, 8)):
-            add({"name": doc.name, "content": doc.content, "meta_data": doc.meta_data or {}})
+            add(
+                {
+                    "name": doc.name,
+                    "content": doc.content,
+                    "meta_data": _trim_images(doc.meta_data or {}),
+                }
+            )
     except Exception as exc:
         print(f"  (retrieval error: {exc})")
 
-    return results[: limit + 2]
+    return results[:limit]
