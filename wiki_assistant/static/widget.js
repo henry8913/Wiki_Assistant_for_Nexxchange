@@ -107,8 +107,9 @@
     var body = document.getElementById('ws-body');
     if (body && !Store.getCurId() && body.children.length === 1) {
       var only = body.firstElementChild;
-      if (only && only.classList.contains('m') && only.classList.contains('bot')) {
-        body.innerHTML = welcomeHtml();
+      if (only && only.classList && only.classList.contains('bot')) {
+        // widget usa "m bot", la pagina intera usa "msg bot"
+        body.innerHTML = '<div class="' + only.className + '">' + T('welcome') + '</div>';
       }
     }
   }
