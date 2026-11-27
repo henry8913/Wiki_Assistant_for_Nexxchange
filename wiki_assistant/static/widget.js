@@ -31,7 +31,8 @@
       newsEmpty: 'Nessun aggiornamento recente.',
       newsAdded: 'nuova',
       newsUpdated: 'aggiornata',
-      newsRemoved: 'rimossa'
+      newsRemoved: 'rimossa',
+      newsLatest: 'Più recente'
     },
     en: {
       welcome: "Hi! I'm the GolfSuite Wiki Assistant. How can I help you today?",
@@ -47,7 +48,8 @@
       newsEmpty: "No recent updates.",
       newsAdded: "new",
       newsUpdated: "updated",
-      newsRemoved: "removed"
+      newsRemoved: "removed",
+      newsLatest: "Latest"
     },
     fr: {
       welcome: "Bonjour ! Je suis l'assistant Wiki de GolfSuite. Comment puis-je vous aider ?",
@@ -63,7 +65,8 @@
       newsEmpty: "Aucune mise à jour récente.",
       newsAdded: "nouvelle",
       newsUpdated: "mise à jour",
-      newsRemoved: "supprimée"
+      newsRemoved: "supprimée",
+      newsLatest: "Plus récent"
     },
     de: {
       welcome: 'Hallo! Ich bin der GolfSuite Wiki-Assistent. Wie kann ich Ihnen helfen?',
@@ -79,7 +82,8 @@
       newsEmpty: 'Keine neuen Updates.',
       newsAdded: 'neu',
       newsUpdated: 'aktualisiert',
-      newsRemoved: 'entfernt'
+      newsRemoved: 'entfernt',
+      newsLatest: 'Neueste'
     },
     nl: {
       welcome: 'Hallo! Ik ben de GolfSuite Wiki-assistent. Waarmee kan ik u helpen?',
@@ -95,7 +99,8 @@
       newsEmpty: 'Geen recente updates.',
       newsAdded: 'nieuw',
       newsUpdated: 'bijgewerkt',
-      newsRemoved: 'verwijderd'
+      newsRemoved: 'verwijderd',
+      newsLatest: 'Nieuwste'
     }
   };
 
@@ -587,24 +592,45 @@
     }
 
     var html = '';
+    var shown = 0;
     releasesCache.forEach(function (rel) {
       var items = releaseItems(rel);
       if (!items.length) return;
-      html += '<div class="ws-rel">';
-      html += '<div class="ws-rel-head"><span class="ws-rel-date">' + releaseDate(rel.ts) + '</span>';
-      html += '<span class="ws-rel-count">' + items.length + '</span></div>';
+      var isLatest = shown === 0;
+      shown++;
+      html += '<div class="ws-rel' + (isLatest ? ' open latest' : '') + '">';
+      html += '<button type="button" class="ws-rel-head">';
+      html += '<span class="ws-rel-dot"></span>';
+      html += '<span class="ws-rel-main">';
+      html += '<span class="ws-rel-date">' + releaseDate(rel.ts) + '</span>';
+      if (isLatest) html += '<span class="ws-rel-latest">' + T('newsLatest') + '</span>';
+      html += '<span class="ws-rel-iso">' + (rel.date || '') + '</span>';
+      html += '</span>';
+      html += '<span class="ws-rel-count">' + items.length + '</span>';
+      html += '<span class="ws-rel-chev">\u203a</span>';
+      html += '</button>';
       html += '<ul class="ws-rel-list">';
       items.forEach(function (it) {
         var label = it.kind === 'added' ? T('newsAdded') : (it.kind === 'removed' ? T('newsRemoved') : T('newsUpdated'));
         var link = it.url
           ? '<a href="' + it.url + '" target="_blank" rel="noopener">' + escHtml(it.title) + '</a>'
           : escHtml(it.title);
-        html += '<li class="ws-rel-item"><span class="ws-rel-kind ' + it.kind + '">' + label + '</span>';
-        html += '<span class="ws-rel-space">' + escHtml(it.space || '') + '</span> ' + link + '</li>';
+        html += '<li class="ws-rel-item">';
+        html += '<span class="ws-rel-kind ' + it.kind + '">' + label + '</span>';
+        html += '<span class="ws-rel-space">' + escHtml(it.space || '') + '</span>';
+        html += '<span class="ws-rel-title">' + link + '</span>';
+        html += '</li>';
       });
       html += '</ul></div>';
     });
-    body.innerHTML = html;
+
+    body.innerHTML = html || '<div class="ws-news-empty">' + T('newsEmpty') + '</div>';
+
+    Array.prototype.forEach.call(body.querySelectorAll('.ws-rel-head'), function (btn) {
+      btn.addEventListener('click', function () {
+        btn.parentElement.classList.toggle('open');
+      });
+    });
   }
 
   function ensureNewsOverlay() {
