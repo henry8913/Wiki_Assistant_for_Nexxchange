@@ -491,7 +491,7 @@
         renderTimer = null;
         if (!botDiv) return;
         var stick = nearBottom();
-        botDiv.innerHTML = renderMarkdown(acc);
+        botDiv.innerHTML = renderMarkdown(acc, true);
         if (stick) scrollToBottom();
       }
       function schedulePaint() {
@@ -1016,14 +1016,23 @@
 
   function escHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-  function renderMarkdown(text) {
+  function renderMarkdown(text, streaming) {
     var html = escHtml(text)
       // il modello a volte scrive //wiki-images/... : in HTML sarebbe un URL
       // protocol-relative e l'immagine non si vedrebbe
-      .replace(/\]\(\/\//g, '](/')
+      .replace(/\]\(\/\//g, '](/');
+
+    // Mentre la risposta scorre il markdown viene ridisegnato molte volte:
+    // se ci fossero <img> verrebbero ricreate (e ricaricate) a ogni chunk,
+    // con l'effetto "sfarfallio". Le immagini si mostrano solo alla fine.
+    if (streaming) {
+      html = html.replace(/!\[[^\]]*\]\([^)]*\)?/g, '').replace(/!\[[^\]]*$/g, '');
+    }
+
+    html = html
       .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
       .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" loading="lazy">')
+      .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">')
       .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/\*([^*]+)\*/g, '<em>$1</em>');
