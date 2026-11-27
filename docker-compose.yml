@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ai
       POSTGRES_PASSWORD: ai
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -31,7 +31,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://ai:ai@db:5432/ai
     ports:
-      - "7777:7777"
+      - "127.0.0.1:7777:7777"
     volumes:
       - ./wiki_update:/app/wiki_update:ro
       - ./data:/app/data

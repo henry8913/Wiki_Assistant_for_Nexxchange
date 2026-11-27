@@ -346,12 +346,13 @@ A ogni push sul branch `main`, GitHub Actions esegue il deploy sul server di pro
 
 ```yaml
 # .github/workflows/deploy.yml
-- Connessione SSH al server (158.180.235.83)
+- Connessione SSH al server di produzione
 - git pull origin main
 - docker compose up --build -d
 ```
 
 Il server è un Oracle Linux con Nginx Proxy Manager che fa da reverse proxy per `wiki-assistant.henrydev.it`.
+L'host e l'utente SSH sono configurabili tramite i secret `SSH_HOST` e `SSH_USER` (in alternativa ai valori nel workflow).
 
 ---
 
