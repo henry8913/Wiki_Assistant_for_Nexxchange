@@ -303,6 +303,50 @@ Il server è un Oracle Linux con Nginx Proxy Manager che fa da reverse proxy per
 
 ---
 
+## 🔄 Aggiornamento automatico della knowledge base
+
+L'assistente non deve mai rispondere con informazioni vecchie. Ci sono **tre livelli**
+di aggiornamento, così non serve lanciare niente a mano.
+
+### 1. Webhook da Confluence (quasi in tempo reale)
+
+Quando una pagina viene creata, modificata o cancellata, Confluence chiama:
+
+```
+POST https://wiki-assistant.henrydev.it/hooks/confluence?token=<WEBHOOK_SECRET>
+```
+
+Il bot risponde subito `202` e mette l'aggiornamento in coda. Dopo **90 secondi**
+dall'ultimo evento (per raggruppare le modifiche ravvicinate) lancia la formazione una
+volta sola. Non partono dieci formazioni se un collega modifica dieci pagine di fila.
+
+Configurazione in Confluence: **Impostazioni spazio → Integrazioni → Webhook**, evento
+`page_*`, URL come sopra. Il token è la variabile `WEBHOOK_SECRET` nel `.env`.
+
+Stato del worker: `GET https://wiki-assistant.henrydev.it/hooks/status`
+
+### 2. Cron ogni 6 ore (rete di sicurezza)
+
+Se il webhook non parte (o non è configurato), il workflow `ingest.yml` rifà comunque
+la formazione ogni 6 ore. Puoi anche lanciarlo a mano dal tab **Actions → Nightly Wiki
+Ingestion → Run workflow**.
+
+### 3. Deploy dei PDF
+
+Quando un commit contiene file in `wiki_update/`, il workflow di deploy lancia la
+formazione subito dopo aver riavviato il bot. Quindi basta committare il PDF.
+
+### Riepilogo
+
+| Cosa cambia | Come viene rilevato | Quando |
+|---|---|---|
+| Pagina Confluence modificata/creata/cancellata | webhook | ~2 minuti |
+| Webhook perso / non configurato | cron | entro 6 ore |
+| PDF aggiunto in `wiki_update/` | commit → deploy | al push |
+| Tutto | comando manuale | quando vuoi |
+
+---
+
 ## ⚙️ Comandi Docker
 
 ```bash

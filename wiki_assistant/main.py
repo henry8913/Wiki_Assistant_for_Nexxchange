@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import FileResponse
@@ -7,9 +9,11 @@ from starlette.responses import FileResponse
 from agno.os.app import AgentOS
 
 from wiki_assistant.agent import get_agent
-from wiki_assistant.config import APP_ENV, HOST, PORT
+from wiki_assistant.config import APP_ENV, HOST, PORT, WEBHOOK_SECRET
 from wiki_assistant.db import session_db
 from wiki_assistant.knowledge import get_wiki_knowledge
+from wiki_assistant.webhooks import notify as notify_confluence_event
+from wiki_assistant.webhooks import status as webhook_status
 
 agent = get_agent()
 agent.db = session_db
@@ -32,6 +36,33 @@ if static_dir.exists():
     @app.get("/chat")
     async def chat_page():
         return FileResponse(str(static_dir / "chat.html"))
+
+    @app.post("/hooks/confluence")
+    async def confluence_webhook(request: Request):
+        """Confluence ci avvisa quando una pagina cambia: rifacciamo la formazione."""
+        token = request.query_params.get("token") or request.headers.get("x-webhook-token", "")
+
+        if not WEBHOOK_SECRET:
+            return JSONResponse(
+                {"ok": False, "error": "webhook non configurato (WEBHOOK_SECRET vuoto)"},
+                status_code=503,
+            )
+        if token != WEBHOOK_SECRET:
+            return JSONResponse({"ok": False, "error": "token non valido"}, status_code=401)
+
+        event_name = ""
+        try:
+            payload = await request.json()
+            event_name = str(payload.get("event") or payload.get("eventType") or "")
+        except Exception:
+            pass
+
+        notify_confluence_event(event_name)
+        return JSONResponse({"ok": True, "queued": True, "event": event_name}, status_code=202)
+
+    @app.get("/hooks/status")
+    async def webhook_status_page():
+        return JSONResponse(webhook_status())
 
 img_dir = Path(__file__).parent.parent / "IMG"
 if img_dir.exists():

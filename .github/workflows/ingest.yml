@@ -1,0 +1,31 @@
+name: Nightly Wiki Ingestion
+
+on:
+  schedule:
+    # Rete di sicurezza: ogni 6 ore. Il webhook di Confluence è la via
+    # principale (aggiornamento quasi in tempo reale); questo copre i casi in
+    # cui il webhook non parte o è disattivato.
+    - cron: '0 */6 * * *'
+  # Permette di lanciarla a mano dal tab "Actions".
+  workflow_dispatch:
+
+# Non deve mai sovrapporsi a se stessa.
+concurrency:
+  group: ingest-production
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Formazione sul server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 158.180.235.83
+          username: ubuntu
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 30m
+          script: |
+            set -e
+            cd /var/www/Wiki_Assistant_for_Nexxchange
+            docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest

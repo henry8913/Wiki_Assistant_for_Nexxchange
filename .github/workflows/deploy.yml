@@ -39,4 +39,12 @@ jobs:
               --format '{{.ID}}' | xargs -r docker rm -f
 
             docker compose up --build -d --remove-orphans
+
+            # Se il commit tocca i PDF locali, rifai subito la formazione:
+            # altrimenti i nuovi file non entrerebbero nella knowledge base.
+            if git show --name-only --format= HEAD | grep -q '^wiki_update/'; then
+              echo "📄 Nuovi PDF in wiki_update/: avvio la formazione..."
+              docker compose run --rm bot python -m wiki_assistant.ingest.run_ingest
+            fi
+
             echo "✅ Deploy completato"

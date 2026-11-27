@@ -75,6 +75,12 @@ DATABASE_URL: str = _env(
 )
 
 # ---------------------------------------------------------------------------
+# Webhook per l'aggiornamento automatico (Confluence)
+# ---------------------------------------------------------------------------
+# Token condiviso: va messo nell'URL del webhook configurato in Confluence.
+WEBHOOK_SECRET: str = _env("WEBHOOK_SECRET")
+
+# ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
 APP_ENV: str = _env("APP_ENV", "development")
