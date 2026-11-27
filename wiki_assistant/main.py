@@ -296,170 +296,82 @@ if static_dir.exists():
         return response
 
     @app.get("/admin", response_class=HTMLResponse)
-    async def admin_page(request: Request, status: str = "open", lang: str = "all"):
-        """Pannello interno: feedback utenti con stato, lingua e contesto."""
+    async def admin_page(request: Request, status: str = "open", lang: str = "all", q: str = ""):
+        """Back-office: feedback, note di rilascio e conversazioni."""
+        from fastapi.responses import RedirectResponse
+
+        from wiki_assistant.admin_page import render as render_admin
+        from wiki_assistant.changelog import recent_releases
         from wiki_assistant.feedback import summary
+        from wiki_assistant.sessions import recent_sessions
 
         user = _admin_user(request)
         if not user:
-            from fastapi.responses import RedirectResponse
-
             return RedirectResponse(url="/admin/login", status_code=303)
 
-        data = summary(100, status=status, language=lang)
-        totals = data.get("totals", {})
-        up = totals.get("up", 0)
-        down = totals.get("down", 0)
-        open_count = data.get("open", 0)
-        resolved_count = data.get("resolved", 0)
+        ui = (request.cookies.get("wa_admin_lang") or "it").lower()[:2]
+        data = summary(100, status=status, language=lang, q=q)
 
-        LANG_INFO = {
-            "it": ("🇮🇹", "IT"), "en": ("🇬🇧", "EN"), "fr": ("🇫🇷", "FR"),
-            "de": ("🇩🇪", "DE"), "nl": ("🇳🇱", "NL"),
-        }
+        return HTMLResponse(
+            render_admin(
+                user=user,
+                ui=ui,
+                status=status,
+                lang=lang,
+                q=q,
+                data=data,
+                releases=recent_releases(10),
+                sessions=recent_sessions(30),
+            ),
+            headers={"Cache-Control": "no-store"},
+        )
 
-        rows = []
+    @app.get("/admin/export.csv")
+    async def admin_export(request: Request, status: str = "all", lang: str = "all", q: str = ""):
+        """Scarica i feedback in CSV."""
+        import csv
+        import io
+
+        from fastapi.responses import RedirectResponse, Response
+
+        from wiki_assistant.feedback import summary
+
+        if not _admin_user(request):
+            return RedirectResponse(url="/admin/login", status_code=303)
+
+        data = summary(1000, status=status, language=lang, q=q)
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, delimiter=";")
+        writer.writerow(["data", "lingua", "stato", "domanda", "commento", "risolto_lingua", "risolto_da", "risposta"])
         for item in data.get("latest_negative", []):
-            when = time.strftime("%d/%m %H:%M", time.localtime(item.get("ts") or 0))
-            flag, code = LANG_INFO.get((item.get("language") or "")[:2], ("", item.get("language") or "?"))
-            question = html_escape(item.get("question") or "")
-            answer = html_escape(item.get("answer") or "")
-            comment = html_escape(item.get("comment") or "")
-            is_open = (item.get("status") or "open") != "resolved"
-            resolved_lang = (item.get("resolved_lang") or "").upper()
-
-            status_html = (
-                '<span class="st open">Da rivedere</span>' if is_open
-                else f'<span class="st done">Risolto{' · ' + resolved_lang if resolved_lang else ''}</span>'
-            )
-            comment_html = f'<div class="comment">💬 {comment}</div>' if comment else ""
-
-            options = "".join(
-                f'<option value="{k}"{" selected" if k == (item.get("language") or "")[:2] else ""}>{v[1]}</option>'
-                for k, v in LANG_INFO.items()
-            )
-            if is_open:
-                action = (
-                    f'<form method="post" action="/admin/resolve" class="inline">'
-                    f'<input type="hidden" name="feedback_id" value="{item.get("id")}">'
-                    f'<input type="hidden" name="status" value="{html_escape(status)}">'
-                    f'<input type="hidden" name="lang_filter" value="{html_escape(lang)}">'
-                    f'<select name="resolved_lang" title="Lingua sistemata">{options}</select>'
-                    f'<button type="submit" class="btn ok">Segna risolto</button>'
-                    f'</form>'
-                )
-            else:
-                action = (
-                    f'<form method="post" action="/admin/resolve" class="inline">'
-                    f'<input type="hidden" name="feedback_id" value="{item.get("id")}">'
-                    f'<input type="hidden" name="reopen" value="1">'
-                    f'<input type="hidden" name="status" value="{html_escape(status)}">'
-                    f'<input type="hidden" name="lang_filter" value="{html_escape(lang)}">'
-                    f'<button type="submit" class="btn">Riapri</button>'
-                    f'</form>'
-                )
-
-            rows.append(
-                f'<div class="item{"" if is_open else " done"}">'
-                f'<div class="head">{status_html}'
-                f'<span class="lang">{flag} {code}</span>'
-                f'<span class="when">{when}</span>'
-                f'<span class="grow"></span>{action}</div>'
-                f'{comment_html}'
-                f'<div class="q">{question}</div>'
-                f'<details><summary>Vedi contesto della risposta</summary><div class="a">{answer}</div></details>'
-                f'</div>'
+            writer.writerow(
+                [
+                    time.strftime("%Y-%m-%d %H:%M", time.localtime(item.get("ts") or 0)),
+                    item.get("language") or "",
+                    item.get("status") or "open",
+                    (item.get("question") or "").replace("\n", " "),
+                    (item.get("comment") or "").replace("\n", " "),
+                    item.get("resolved_lang") or "",
+                    item.get("resolved_by") or "",
+                    (item.get("answer") or "").replace("\n", " ")[:800],
+                ]
             )
 
-        body = "".join(rows) or '<div class="empty">Nessun feedback con questi filtri. 🎉</div>'
+        return Response(
+            content=buffer.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="feedback-wiki-assistant.csv"'},
+        )
 
-        def opt(value, current, label):
-            return f'<option value="{value}"{" selected" if value == current else ""}>{label}</option>'
+    @app.get("/api/sessions")
+    async def api_sessions(request: Request, limit: int = 30):
+        """Conversazioni recenti (per il pannello admin)."""
+        from wiki_assistant.sessions import recent_sessions
 
-        document = f"""<!DOCTYPE html>
-<html lang="it"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin · Wiki Assistant</title>
-<link rel="icon" href="/img/favicon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
-<style>
- *{{box-sizing:border-box}}
- body{{margin:0;background:#f3f5f6;font-family:'Montserrat',Helvetica,Arial,sans-serif;color:#323232}}
- header{{background:#323232;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}}
- .brand{{flex:1;min-width:0}}
- .brand-t{{font-size:15px;font-weight:700;display:block}}
- .brand-s{{font-size:11px;opacity:.65;display:block;margin-top:1px}}
- .badge-admin{{background:#79CAF7;color:#0b2a3d;border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}}
- .back{{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;padding:8px 14px;border-radius:22px;font-size:12.5px;font-weight:600}}
- .back:hover{{background:rgba(255,255,255,.2)}}
- .who{{font-size:12px;opacity:.75;margin-right:2px}}
- .wrap{{max-width:940px;margin:0 auto;padding:22px 16px 40px}}
- .lead{{font-size:13.5px;color:#5c6773;margin:0 0 14px}}
- .stat{{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}}
- .pill{{background:#fff;border-radius:14px;padding:12px 18px;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:12.5px;color:#5c6773}}
- .pill b{{font-size:20px;display:block;color:#323232;margin-top:2px}}
- .filters{{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}}
- .filters select{{background:#fff;border:1px solid #dbe2e8;border-radius:10px;padding:8px 10px;font-family:inherit;font-size:13px;color:#323232;cursor:pointer}}
- .item{{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid #e5484d}}
- .item.done{{border-left-color:#1f8a4c;opacity:.75}}
- .head{{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}}
- .st{{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:3px 9px;border-radius:20px}}
- .st.open{{background:#fdecec;color:#c8342f}}
- .st.done{{background:#e8f6ee;color:#1f8a4c}}
- .lang{{font-size:11px;font-weight:700;color:#5c6773;background:#f1f4f7;border-radius:6px;padding:2px 7px}}
- .when{{font-size:11.5px;color:#8a9a95}}
- .grow{{flex:1}}
- .comment{{background:#fff7e8;border:1px solid #ffd9a3;color:#8a5a00;border-radius:10px;padding:10px 12px;font-weight:600;font-size:13.5px;margin-bottom:8px;line-height:1.45}}
- .q{{font-weight:700;font-size:14.5px;line-height:1.4;margin-bottom:6px}}
- details summary{{cursor:pointer;font-size:12.5px;color:#1f6fd0;font-weight:600;outline:none}}
- .a{{margin-top:8px;background:#f7f9fa;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#4a5560;line-height:1.55;white-space:pre-wrap}}
- .inline{{display:inline-flex;gap:6px;align-items:center}}
- .inline select{{background:#fff;border:1px solid #dbe2e8;border-radius:8px;padding:5px 8px;font-family:inherit;font-size:12px;cursor:pointer}}
- .btn{{background:#f1f4f7;color:#323232;border:none;border-radius:8px;padding:6px 11px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}}
- .btn:hover{{background:#e6ebf0}}
- .btn.ok{{background:#79CAF7;color:#fff}}
- .btn.ok:hover{{filter:brightness(.95)}}
- .empty{{background:#fff;border-radius:14px;padding:34px;text-align:center;color:#6b7683;font-size:14px}}
- footer{{text-align:center;color:#8a9a95;font-size:11.5px;padding:12px 0 0}}
-</style></head><body>
-<header>
-  <div class="brand">
-    <span class="brand-t">Wiki Assistant</span>
-    <span class="brand-s">Nexxchange · pannello interno</span>
-  </div>
-  <span class="badge-admin">Admin</span>
-  <span class="who">{html_escape(user)}</span>
-  <a class="back" href="/admin/logout">Esci</a>
-  <a class="back" href="/chat">← Torna alla chat</a>
-</header>
-<div class="wrap">
- <p class="lead">Feedback lasciati dagli utenti. Servono a capire quale pagina della wiki va migliorata: l'assistente non cambia da solo.</p>
- <div class="stat">
-  <div class="pill">👍 Risposte utili<b>{up}</b></div>
-  <div class="pill">👎 Totali<b>{down}</b></div>
-  <div class="pill">Da rivedere<b>{open_count}</b></div>
-  <div class="pill">Risolti<b>{resolved_count}</b></div>
- </div>
- <form method="get" action="/admin" class="filters">
-  <select name="status" onchange="this.form.submit()">
-    {opt("open", status, "Da rivedere")}
-    {opt("resolved", status, "Risolti")}
-    {opt("all", status, "Tutti")}
-  </select>
-  <select name="lang" onchange="this.form.submit()">
-    {opt("all", lang, "Tutte le lingue")}
-    {opt("it", lang, "🇮🇹 Italiano")}
-    {opt("en", lang, "🇬🇧 English")}
-    {opt("fr", lang, "🇫🇷 Français")}
-    {opt("de", lang, "🇩🇪 Deutsch")}
-    {opt("nl", lang, "🇳🇱 Nederlands")}
-  </select>
- </form>
- {body}
- <footer>Le modifiche alla wiki vengono riprese dall'assistente entro ~30 minuti.</footer>
-</div></body></html>"""
+        if not _admin_user(request):
+            return JSONResponse({"sessions": []}, status_code=401)
 
-        return HTMLResponse(document, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"sessions": recent_sessions(limit)})
 
     @app.post("/admin/resolve")
     async def admin_resolve(request: Request):
@@ -485,12 +397,14 @@ if static_dir.exists():
                 feedback_id,
                 resolved=not reopen,
                 language=str(form.get("resolved_lang", "")),
+                user=_admin_user(request) or "",
             )
 
         status_filter = str(form.get("status", "open"))
         lang_filter = str(form.get("lang_filter", "all"))
+        search = str(form.get("q", ""))
         return RedirectResponse(
-            url=f"/admin?status={status_filter}&lang={lang_filter}",
+            url=f"/admin?status={status_filter}&lang={lang_filter}&q={search}",
             status_code=303,
         )
 

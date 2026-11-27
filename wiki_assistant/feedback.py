@@ -50,6 +50,7 @@ def ensure_table() -> None:
                 ("status", "VARCHAR(16) DEFAULT 'open'"),
                 ("resolved_at", "DOUBLE PRECISION"),
                 ("resolved_lang", "VARCHAR(8)"),
+                ("resolved_by", "VARCHAR(80)"),
             ):
                 conn.execute(
                     text(f"ALTER TABLE {name} ADD COLUMN IF NOT EXISTS {column} {ddl}")
@@ -95,7 +96,7 @@ def add_feedback(
         engine.dispose()
 
 
-def set_status(feedback_id: int, resolved: bool, language: str = "") -> None:
+def set_status(feedback_id: int, resolved: bool, language: str = "", user: str = "") -> None:
     ensure_table()
     engine = create_engine(DATABASE_URL)
     try:
@@ -105,9 +106,14 @@ def set_status(feedback_id: int, resolved: bool, language: str = "") -> None:
                 conn.execute(
                     text(
                         f"UPDATE {name} SET status = 'resolved', resolved_at = :ts, "
-                        f"resolved_lang = :lang WHERE id = :id"
+                        f"resolved_lang = :lang, resolved_by = :user WHERE id = :id"
                     ),
-                    {"ts": time.time(), "lang": (language or "")[:8], "id": feedback_id},
+                    {
+                        "ts": time.time(),
+                        "lang": (language or "")[:8],
+                        "user": (user or "")[:80],
+                        "id": feedback_id,
+                    },
                 )
             else:
                 conn.execute(
@@ -122,7 +128,7 @@ def set_status(feedback_id: int, resolved: bool, language: str = "") -> None:
         engine.dispose()
 
 
-def summary(limit: int = 100, status: str = "all", language: str = "all") -> dict:
+def summary(limit: int = 100, status: str = "all", language: str = "all", q: str = "") -> dict:
     """Riepilogo feedback, con filtri per stato e lingua."""
     ensure_table()
     engine = create_engine(DATABASE_URL)
@@ -137,6 +143,12 @@ def summary(limit: int = 100, status: str = "all", language: str = "all") -> dic
     if language and language != "all":
         where.append("language = :language")
         params["language"] = language
+    if q:
+        where.append(
+            "(coalesce(question,'') ILIKE :q OR coalesce(comment,'') ILIKE :q "
+            "OR coalesce(answer,'') ILIKE :q)"
+        )
+        params["q"] = f"%{q}%"
 
     try:
         with engine.connect() as conn:
@@ -160,7 +172,7 @@ def summary(limit: int = 100, status: str = "all", language: str = "all") -> dic
 
             latest = conn.execute(
                 text(
-                    f"SELECT id, ts, language, question, answer, comment, status, resolved_lang "
+                    f"SELECT id, ts, language, question, answer, comment, status, resolved_lang, resolved_by "
                     f"FROM {name} WHERE " + " AND ".join(where) +
                     " ORDER BY ts DESC LIMIT :limit"
                 ),
@@ -183,7 +195,8 @@ def summary(limit: int = 100, status: str = "all", language: str = "all") -> dic
                 "comment": comment,
                 "status": status_value or "open",
                 "resolved_lang": resolved_lang,
+                "resolved_by": resolved_by,
             }
-            for row_id, ts, lang, question, answer, comment, status_value, resolved_lang in latest
+            for row_id, ts, lang, question, answer, comment, status_value, resolved_lang, resolved_by in latest
         ],
     }
