@@ -179,14 +179,6 @@ body{font-family:Montserrat,Helvetica,Arial,sans-serif;color:#323232;margin:0;pa
 .ws-rel-title a{color:#243b37;text-decoration:none;font-weight:600;border-bottom:1px dotted #c3ccd3}
 .ws-rel-title a:hover{border-bottom-color:#243b37}
 
-/* Mobile: stesso popup del desktop, solo piu' compatto */
-@media(max-width:480px){
-  #ws-news{padding:12px;align-items:center}
-  .ws-news-card{max-width:100%;max-height:86vh;height:auto;border-radius:16px}
-  .ws-news-head{padding:14px 16px;flex-shrink:0;background:#fff;border-radius:16px 16px 0 0;position:relative;z-index:2}
-  #ws-news-close{width:36px;height:36px;font-size:22px;background:#eef1f4}
-  .ws-news-body{padding:4px 16px 16px}
-}
 
 /* Pulsante GitHub nell'header */
 .ws-gh-btn{background:rgba(255,255,255,.12);border:none;color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;text-decoration:none;transition:background .2s}
