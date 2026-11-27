@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import hmac
 import re
 import secrets
 import time
@@ -14,7 +15,14 @@ from starlette.middleware.cors import CORSMiddleware
 from agno.os.app import AgentOS
 
 from wiki_assistant.agent import get_agent
-from wiki_assistant.config import ADMIN_USERS, APP_ENV, HOST, PORT, WEBHOOK_SECRET
+from wiki_assistant.config import (
+    ADMIN_SESSION_SECRET,
+    ADMIN_USERS,
+    APP_ENV,
+    HOST,
+    PORT,
+    WEBHOOK_SECRET,
+)
 from wiki_assistant.db import session_db
 from wiki_assistant.knowledge import get_wiki_knowledge
 from wiki_assistant.webhooks import notify as notify_confluence_event
@@ -35,6 +43,10 @@ agent_os = AgentOS(
 app = agent_os.get_app()
 
 
+ADMIN_COOKIE = "wa_admin"
+ADMIN_SESSION_SECONDS = 8 * 3600
+
+
 def _admin_credentials() -> dict[str, str]:
     users = {}
     for pair in (ADMIN_USERS or "").split(","):
@@ -46,20 +58,64 @@ def _admin_credentials() -> dict[str, str]:
     return users
 
 
-def _admin_authorized(request: Request) -> bool:
+def _session_secret() -> bytes:
+    return (ADMIN_SESSION_SECRET or WEBHOOK_SECRET or "insecure-dev-secret").encode()
+
+
+def _make_session(user: str) -> str:
+    expires = int(time.time()) + ADMIN_SESSION_SECONDS
+    payload = f"{user}|{expires}"
+    signature = hmac.new(_session_secret(), payload.encode(), hashlib.sha256).hexdigest()
+    token = base64.urlsafe_b64encode(payload.encode()).decode().rstrip("=")
+    return f"{token}.{signature}"
+
+
+def _read_session(request: Request) -> str | None:
+    token = request.cookies.get(ADMIN_COOKIE, "")
+    if "." not in token:
+        return None
+    encoded, _, signature = token.rpartition(".")
+    expected = hmac.new(
+        _session_secret(),
+        base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode().encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return None
+    try:
+        payload = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
+        user, _, expires = payload.partition("|")
+    except Exception:
+        return None
+    if int(expires or 0) < time.time():
+        return None
+    return user or None
+
+
+def _basic_credentials(request: Request) -> str | None:
+    """Supporto per script/curl: utente valido via header Basic."""
     users = _admin_credentials()
-    if not users:
-        return False
     header = request.headers.get("authorization", "")
-    if not header.lower().startswith("basic "):
-        return False
+    if not users or not header.lower().startswith("basic "):
+        return None
     try:
         decoded = base64.b64decode(header.split(" ", 1)[1]).decode("utf-8")
     except Exception:
-        return False
+        return None
     user, _, password = decoded.partition(":")
     expected = users.get(user)
-    return bool(expected) and secrets.compare_digest(password, expected)
+    if expected and secrets.compare_digest(password, expected):
+        return user
+    return None
+
+
+def _admin_user(request: Request) -> str | None:
+    return _read_session(request) or _basic_credentials(request)
+
+
+def _admin_cookie_secure() -> bool:
+    return APP_ENV == "production"
+
 
 static_dir = Path(__file__).parent / "static"
 
@@ -162,17 +218,107 @@ if static_dir.exists():
 
         return JSONResponse({"ok": True})
 
+    LOGIN_HTML = """<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accedi · Wiki Assistant Admin</title>
+<link rel="icon" href="/img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap">
+<style>
+ *{box-sizing:border-box}
+ body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#f3f5f6;font-family:'Montserrat',Helvetica,Arial,sans-serif;color:#323232}
+ header{background:#323232;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+ .brand-t{font-size:15px;font-weight:700;display:block}
+ .brand-s{font-size:11px;opacity:.65;display:block;margin-top:1px}
+ .badge-admin{background:#79CAF7;color:#0b2a3d;border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+ .back{margin-left:auto;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;padding:8px 14px;border-radius:22px;font-size:12.5px;font-weight:600}
+ .back:hover{background:rgba(255,255,255,.2)}
+ .wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+ .card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);padding:28px;width:100%;max-width:380px}
+ h1{margin:0 0 6px;font-size:19px}
+ p.sub{margin:0 0 20px;font-size:13px;color:#6b7683}
+ label{display:block;font-size:12px;font-weight:600;color:#5c6773;margin-bottom:6px}
+ input{width:100%;border:1px solid #dbe2e8;border-radius:10px;padding:11px 12px;font-family:inherit;font-size:14px;color:#323232;outline:none;margin-bottom:14px}
+ input:focus{border-color:#79CAF7;box-shadow:0 0 0 3px rgba(121,202,247,.25)}
+ button{width:100%;background:#79CAF7;color:#fff;border:none;border-radius:10px;padding:12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+ button:hover{filter:brightness(.96)}
+ .err{background:#fdecec;color:#c8342f;border:1px solid #f6d3d2;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:14px}
+ footer{text-align:center;font-size:11.5px;color:#8a9a95;padding:14px}
+</style></head><body>
+<header>
+  <div><span class="brand-t">Wiki Assistant</span><span class="brand-s">Nexxchange · pannello interno</span></div>
+  <span class="badge-admin">Admin</span>
+  <a class="back" href="/chat">← Torna alla chat</a>
+</header>
+<div class="wrap">
+  <form class="card" method="post" action="/admin/login">
+    <h1>Accedi</h1>
+    <p class="sub">Pannello interno: feedback e note di rilascio.</p>
+    {error}
+    <label for="u">Utente</label>
+    <input id="u" name="username" autocomplete="username" autofocus required>
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Entra</button>
+  </form>
+</div>
+<footer>Accesso riservato al team Nexxchange.</footer>
+</body></html>"""
+
+    @app.get("/admin/login", response_class=HTMLResponse)
+    async def admin_login_page(request: Request, err: str = ""):
+        if _admin_user(request):
+            from fastapi.responses import RedirectResponse
+
+            return RedirectResponse(url="/admin", status_code=303)
+        error = '<div class="err">Utente o password non corretti.</div>' if err else ""
+        return HTMLResponse(
+            LOGIN_HTML.replace("{error}", error),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/admin/login")
+    async def admin_login(request: Request):
+        from fastapi.responses import RedirectResponse
+
+        form = await request.form()
+        username = str(form.get("username", "")).strip()
+        password = str(form.get("password", ""))
+        expected = _admin_credentials().get(username)
+
+        if not expected or not secrets.compare_digest(password, expected):
+            return RedirectResponse(url="/admin/login?err=1", status_code=303)
+
+        response = RedirectResponse(url="/admin", status_code=303)
+        response.set_cookie(
+            ADMIN_COOKIE,
+            _make_session(username),
+            max_age=ADMIN_SESSION_SECONDS,
+            httponly=True,
+            secure=_admin_cookie_secure(),
+            samesite="lax",
+            path="/",
+        )
+        return response
+
+    @app.get("/admin/logout")
+    async def admin_logout():
+        from fastapi.responses import RedirectResponse
+
+        response = RedirectResponse(url="/admin/login", status_code=303)
+        response.delete_cookie(ADMIN_COOKIE, path="/")
+        return response
+
     @app.get("/admin", response_class=HTMLResponse)
     async def admin_page(request: Request, status: str = "open", lang: str = "all"):
         """Pannello interno: feedback utenti con stato, lingua e contesto."""
         from wiki_assistant.feedback import summary
 
-        if not _admin_authorized(request):
-            return HTMLResponse(
-                "<h1 style='font-family:sans-serif;padding:40px'>401 — credenziali richieste</h1>",
-                status_code=401,
-                headers={"WWW-Authenticate": 'Basic realm="Wiki Assistant Admin"'},
-            )
+        user = _admin_user(request)
+        if not user:
+            from fastapi.responses import RedirectResponse
+
+            return RedirectResponse(url="/admin/login", status_code=303)
 
         data = summary(100, status=status, language=lang)
         totals = data.get("totals", {})
@@ -260,6 +406,7 @@ if static_dir.exists():
  .badge-admin{{background:#79CAF7;color:#0b2a3d;border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}}
  .back{{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;padding:8px 14px;border-radius:22px;font-size:12.5px;font-weight:600}}
  .back:hover{{background:rgba(255,255,255,.2)}}
+ .who{{font-size:12px;opacity:.75;margin-right:2px}}
  .wrap{{max-width:940px;margin:0 auto;padding:22px 16px 40px}}
  .lead{{font-size:13.5px;color:#5c6773;margin:0 0 14px}}
  .stat{{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}}
@@ -295,6 +442,8 @@ if static_dir.exists():
     <span class="brand-s">Nexxchange · pannello interno</span>
   </div>
   <span class="badge-admin">Admin</span>
+  <span class="who">{html_escape(user)}</span>
+  <a class="back" href="/admin/logout">Esci</a>
   <a class="back" href="/chat">← Torna alla chat</a>
 </header>
 <div class="wrap">
@@ -333,8 +482,10 @@ if static_dir.exists():
 
         from wiki_assistant.feedback import set_status
 
-        if not _admin_authorized(request):
-            return HTMLResponse("401", status_code=401)
+        if not _admin_user(request):
+            from fastapi.responses import RedirectResponse
+
+            return RedirectResponse(url="/admin/login", status_code=303)
 
         form = await request.form()
         try:

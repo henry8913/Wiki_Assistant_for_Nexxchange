@@ -103,6 +103,10 @@ WEBHOOK_SECRET: str = _env("WEBHOOK_SECRET")
 # Se vuoto, /admin e' disattivato.
 ADMIN_USERS: str = _env("ADMIN_USERS", "")
 
+# Segreto per firmare il cookie di sessione del pannello admin.
+# Se vuoto usa WEBHOOK_SECRET (va bene, ma meglio uno dedicato).
+ADMIN_SESSION_SECRET: str = _env("ADMIN_SESSION_SECRET", "")
+
 # ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------

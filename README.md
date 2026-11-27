@@ -328,14 +328,16 @@ nella risposta con `![descrizione](url)`. Le immagini sono servite da
 ## 🔐 Pannello admin
 
 `/admin` raccoglie i feedback degli utenti (👍/👎 con commento) e serve a capire dove
-la wiki è debole. È protetto da **HTTP Basic Auth** con utenti separati:
+la wiki è debole. Ha una **pagina di login** dedicata, con sessione e pulsante **Esci**
+(utenti separati nel `.env`):
 
 ```env
 ADMIN_USERS=henry:password1,roman:password2
 ```
 
-- URL: `https://wiki-assistant.henrydev.it/admin`
-- Se `ADMIN_USERS` è vuoto, il pannello è disattivato (401)
+- URL: `https://wiki-assistant.henrydev.it/admin` (redirect automatico al login)
+- Sessione valida 8 ore (cookie firmato con `ADMIN_SESSION_SECRET`)
+- Se `ADMIN_USERS` è vuoto, il pannello è disattivato
 - Le credenziali stanno solo nel `.env`, mai nel repository
 
 ---
