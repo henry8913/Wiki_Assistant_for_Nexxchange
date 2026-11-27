@@ -92,25 +92,11 @@ def _read_session(request: Request) -> str | None:
     return user or None
 
 
-def _basic_credentials(request: Request) -> str | None:
-    """Supporto per script/curl: utente valido via header Basic."""
-    users = _admin_credentials()
-    header = request.headers.get("authorization", "")
-    if not users or not header.lower().startswith("basic "):
-        return None
-    try:
-        decoded = base64.b64decode(header.split(" ", 1)[1]).decode("utf-8")
-    except Exception:
-        return None
-    user, _, password = decoded.partition(":")
-    expected = users.get(user)
-    if expected and secrets.compare_digest(password, expected):
-        return user
-    return None
-
-
 def _admin_user(request: Request) -> str | None:
-    return _read_session(request) or _basic_credentials(request)
+    # Solo sessione (cookie firmato). Il vecchio Basic è disattivato: altrimenti
+    # il browser, che tiene in cache le credenziali, riautentica da solo e il
+    # pulsante "Esci" sembra non funzionare.
+    return _read_session(request)
 
 
 def _admin_cookie_secure() -> bool:
