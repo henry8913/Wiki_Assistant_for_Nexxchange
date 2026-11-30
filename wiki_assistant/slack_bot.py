@@ -215,7 +215,7 @@ async def _user_lang(user_id: str) -> str:
 # ---------------------------------------------------------------------------
 def absolute_url(url: str) -> str:
     """Il modello a volte scrive /wiki-images/... : Slack vuole l'URL completo."""
-    url = (url or "").replace("&amp;", "&").strip()
+    url = (url or "").replace("&amp;", "&").strip().rstrip(".,;:*")
     if url.startswith("http://") or url.startswith("https://"):
         return url
     if url.startswith("//"):
@@ -320,9 +320,17 @@ async def answer_and_post(
 
     # Il primo pezzo porta anche le immagini; i successivi restano testo.
     if ts:
-        await _update(channel, ts, parts[0], blocks)
+        result = await _update(channel, ts, parts[0], blocks)
     else:
-        await _post(channel, parts[0], thread_ts, blocks)
+        result = await _post(channel, parts[0], thread_ts, blocks)
+
+    # Se Slack rifiuta i blocchi, la risposta deve arrivare lo stesso.
+    if blocks and not result.get("ok") and result.get("error") == "invalid_blocks":
+        if ts:
+            await _update(channel, ts, parts[0])
+        else:
+            await _post(channel, parts[0], thread_ts)
+        await _post(channel, "🖼️ Screenshot dal wiki", thread_ts, blocks)
 
     # Nei canali si continua nel thread; in DM i pezzi restano messaggi normali.
     for part in parts[1:]:
