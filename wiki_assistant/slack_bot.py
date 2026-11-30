@@ -468,7 +468,7 @@ async def answer_and_post(
 
     # Le immagini in un messaggio a parte, così il testo resta leggibile.
     if blocks:
-        await _post(channel, "🖼️ " + _text(lang, "images"), thread_ts, blocks)
+        await _post(channel, _text(lang, "images"), thread_ts, blocks)
 
 
 # ---------------------------------------------------------------------------
