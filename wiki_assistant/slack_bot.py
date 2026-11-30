@@ -50,7 +50,7 @@ TEXTS = {
         "newsTitle": "📣 *Note di rilascio*",
         "noNews": "Nessuna novità recente.",
         "images": "🖼️ Screenshot dal wiki",
-        "newChat": "🆕 Nuova conversazione avviata. Scrivi la tua domanda.",
+        "newChat": "🆕 *Nuova conversazione* — scrivi la tua domanda rispondendo in questo thread. Le altre conversazioni restano separate.",
         "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
         "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio",
         "welcome": "👋 Ciao! Sono il *Wiki Assistant*: rispondo usando il manuale GolfSuite, cito sempre la pagina e ti mostro gli screenshot.\n\nScrivi una domanda qui, oppure menzionami in un canale.\n\n*Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio",
@@ -61,7 +61,7 @@ TEXTS = {
         "newsTitle": "📣 *Release notes*",
         "noNews": "No recent updates.",
         "images": "🖼️ Screenshots from the wiki",
-        "newChat": "🆕 New conversation started. Ask your question.",
+        "newChat": "🆕 *New conversation* — ask your question by replying in this thread. Other conversations stay separate.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
         "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message",
         "welcome": "👋 Hi! I'm the *Wiki Assistant*: I answer from the GolfSuite manual, always cite the page and show the screenshots.\n\nAsk a question here, or mention me in a channel.\n\n*Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes",
@@ -72,7 +72,7 @@ TEXTS = {
         "newsTitle": "📣 *Notes de version*",
         "noNews": "Aucune nouveauté récente.",
         "images": "🖼️ Captures d'écran du wiki",
-        "newChat": "🆕 Nouvelle conversation démarrée. Posez votre question.",
+        "newChat": "🆕 *Nouvelle conversation* — posez votre question en répondant dans ce fil. Les autres conversations restent séparées.",
         "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
         "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message",
         "welcome": "👋 Bonjour ! Je suis le *Wiki Assistant* : je réponds à partir du manuel GolfSuite, je cite toujours la page et j'affiche les captures.\n\nPosez votre question ici, ou mentionnez-moi dans un canal.\n\n*Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version",
@@ -83,7 +83,7 @@ TEXTS = {
         "newsTitle": "📣 *Versionshinweise*",
         "noNews": "Keine neuen Änderungen.",
         "images": "🖼️ Screenshots aus dem Wiki",
-        "newChat": "🆕 Neue Unterhaltung gestartet. Stelle deine Frage.",
+        "newChat": "🆕 *Neue Unterhaltung* — stelle deine Frage als Antwort in diesem Thread. Die anderen Unterhaltungen bleiben getrennt.",
         "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
         "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht",
         "welcome": "👋 Hallo! Ich bin der *Wiki Assistant*: ich antworte aus dem GolfSuite-Handbuch, zitiere immer die Seite und zeige die Screenshots.\n\nStelle deine Frage hier oder erwähne mich in einem Kanal.\n\n*Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise",
@@ -94,7 +94,7 @@ TEXTS = {
         "newsTitle": "📣 *Releaseopmerkingen*",
         "noNews": "Geen recente wijzigingen.",
         "images": "🖼️ Screenshots uit de wiki",
-        "newChat": "🆕 Nieuw gesprek gestart. Stel je vraag.",
+        "newChat": "🆕 *Nieuw gesprek* — stel je vraag door in deze thread te antwoorden. Andere gesprekken blijven gescheiden.",
         "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
         "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht",
         "welcome": "👋 Hoi! Ik ben de *Wiki Assistant*: ik antwoord uit de GolfSuite-handleiding, citeer altijd de pagina en toon de screenshots.\n\nStel je vraag hier, of noem mij in een kanaal.\n\n*Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen",
@@ -533,8 +533,10 @@ async def _handle(event: dict) -> None:
         return
     elif kind == "message" and event.get("channel_type") == "im":
         text = (event.get("text") or "").strip()
-        thread = event.get("thread_ts")
-        session = f"slack:im:{user}:{get_gen(user)}"
+        # Un messaggio "fuori thread" apre una nuova conversazione; le risposte
+        # nel thread continuano quella conversazione (una sessione per thread).
+        thread = event.get("thread_ts") or event.get("ts")
+        session = f"slack:im:{user}:{thread}"
     else:
         return
 
@@ -576,7 +578,8 @@ async def _handle_slash(payload: dict) -> None:
 
     if name in ("wiki-new", "wiki-nuova"):
         if payload.get("channel_name") == "directmessage":
-            bump_gen(user)
+            # Il messaggio stesso diventa il "contenitore" della conversazione:
+            # l'utente risponde nel thread e resta separata dalle altre.
             await _post(channel, _text(lang, "newChat"))
         else:
             await _post(channel, _text(lang, "newChatChannel"))
