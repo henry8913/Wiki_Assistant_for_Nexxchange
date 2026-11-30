@@ -964,7 +964,7 @@ async def _handle(event: dict) -> None:
     if not text:
         text = "Ciao! Fammi una domanda sul manuale GolfSuite."
 
-    lang = await _user_lang(user) or detect_language(text) or "en"
+    lang = get_pref(user) or detect_language(text) or await _user_lang(user) or "en"
     await answer_and_post(text, channel, thread, session, lang, user, is_dm)
 
 
@@ -1169,6 +1169,11 @@ async def _open_lang_modal(trigger_id: str, channel: str, message_ts: str, user:
 async def _handle_interaction(payload: dict) -> None:
     """Pulsanti 👍/👎 e popup del commento."""
     kind = payload.get("type")
+    print(
+        f"[slack] interazione {kind}: "
+        f"{[a.get('action_id') for a in (payload.get('actions') or [])]}",
+        flush=True,
+    )
 
     if kind == "block_actions":
         actions = payload.get("actions") or []
@@ -1214,6 +1219,7 @@ async def _handle_interaction(payload: dict) -> None:
             return
 
         trigger = payload.get("trigger_id") or ""
+        print(f"[slack] trigger: {bool(trigger)} | row: {bool(row)}", flush=True)
         if not trigger:
             return
         await _open_lang_modal(trigger, channel, message_ts, user, lang, action_id)
