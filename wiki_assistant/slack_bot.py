@@ -51,6 +51,8 @@ TEXTS = {
         "noNews": "Nessuna novità recente.",
         "newChat": "🆕 Nuova conversazione avviata. Scrivi la tua domanda.",
         "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
+        "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio",
+        "welcome": "👋 Ciao! Sono il *Wiki Assistant*: rispondo usando il manuale GolfSuite, cito sempre la pagina e ti mostro gli screenshot.\n\nScrivi una domanda qui, oppure menzionami in un canale.\n\n*Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio",
     },
     "en": {
         "langSet": "✅ Language set: *{code}*",
@@ -59,6 +61,8 @@ TEXTS = {
         "noNews": "No recent updates.",
         "newChat": "🆕 New conversation started. Ask your question.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
+        "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message",
+        "welcome": "👋 Hi! I'm the *Wiki Assistant*: I answer from the GolfSuite manual, always cite the page and show the screenshots.\n\nAsk a question here, or mention me in a channel.\n\n*Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes",
     },
     "fr": {
         "langSet": "✅ Langue définie : *{code}*",
@@ -67,6 +71,8 @@ TEXTS = {
         "noNews": "Aucune nouveauté récente.",
         "newChat": "🆕 Nouvelle conversation démarrée. Posez votre question.",
         "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
+        "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message",
+        "welcome": "👋 Bonjour ! Je suis le *Wiki Assistant* : je réponds à partir du manuel GolfSuite, je cite toujours la page et j'affiche les captures.\n\nPosez votre question ici, ou mentionnez-moi dans un canal.\n\n*Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version",
     },
     "de": {
         "langSet": "✅ Sprache gesetzt: *{code}*",
@@ -75,6 +81,8 @@ TEXTS = {
         "noNews": "Keine neuen Änderungen.",
         "newChat": "🆕 Neue Unterhaltung gestartet. Stelle deine Frage.",
         "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
+        "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht",
+        "welcome": "👋 Hallo! Ich bin der *Wiki Assistant*: ich antworte aus dem GolfSuite-Handbuch, zitiere immer die Seite und zeige die Screenshots.\n\nStelle deine Frage hier oder erwähne mich in einem Kanal.\n\n*Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise",
     },
     "nl": {
         "langSet": "✅ Taal ingesteld: *{code}*",
@@ -83,6 +91,8 @@ TEXTS = {
         "noNews": "Geen recente wijzigingen.",
         "newChat": "🆕 Nieuw gesprek gestart. Stel je vraag.",
         "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
+        "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht",
+        "welcome": "👋 Hoi! Ik ben de *Wiki Assistant*: ik antwoord uit de GolfSuite-handleiding, citeer altijd de pagina en toon de screenshots.\n\nStel je vraag hier, of noem mij in een kanaal.\n\n*Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen",
     },
 }
 
@@ -109,11 +119,15 @@ def _ensure_prefs() -> None:
                 text(
                     f"CREATE TABLE IF NOT EXISTS {name} ("
                     f"user_id VARCHAR(32) PRIMARY KEY, lang VARCHAR(8), "
-                    f"updated_at DOUBLE PRECISION, gen INTEGER DEFAULT 0)"
+                    f"updated_at DOUBLE PRECISION, gen INTEGER DEFAULT 0, "
+                    f"welcomed INTEGER DEFAULT 0)"
                 )
             )
             conn.execute(
                 text(f"ALTER TABLE {name} ADD COLUMN IF NOT EXISTS gen INTEGER DEFAULT 0")
+            )
+            conn.execute(
+                text(f"ALTER TABLE {name} ADD COLUMN IF NOT EXISTS welcomed INTEGER DEFAULT 0")
             )
             conn.commit()
         _prefs_ready = True
@@ -137,6 +151,47 @@ def get_pref(user_id: str) -> str:
             return (row[0] or "") if row else ""
     except Exception:
         return ""
+    finally:
+        engine.dispose()
+
+
+def is_welcomed(user_id: str) -> bool:
+    if not user_id:
+        return True
+    _ensure_prefs()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _prefs_table(conn)
+            row = conn.execute(
+                text(f"SELECT welcomed FROM {name} WHERE user_id = :u"), {"u": user_id}
+            ).fetchone()
+            return bool(row and row[0])
+    except Exception:
+        return True
+    finally:
+        engine.dispose()
+
+
+def mark_welcomed(user_id: str) -> None:
+    if not user_id:
+        return
+    _ensure_prefs()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _prefs_table(conn)
+            conn.execute(
+                text(
+                    f"INSERT INTO {name} (user_id, lang, updated_at, gen, welcomed) "
+                    f"VALUES (:u, '', :t, 0, 1) "
+                    f"ON CONFLICT (user_id) DO UPDATE SET welcomed = 1"
+                ),
+                {"u": user_id, "t": time.time()},
+            )
+            conn.commit()
+    except Exception as exc:
+        print(f"[slack] benvenuto: {exc}", flush=True)
     finally:
         engine.dispose()
 
@@ -432,6 +487,12 @@ async def _handle(event: dict) -> None:
         text = _MENTION_RE.sub("", event.get("text") or "").strip()
         thread = event.get("thread_ts") or event.get("ts")
         session = f"slack:{channel}:{thread}"
+    elif kind == "app_home_opened":
+        if event.get("tab") != "messages" or is_welcomed(user):
+            return
+        mark_welcomed(user)
+        await _post(channel, _text(await _user_lang(user), "welcome"))
+        return
     elif kind == "message" and event.get("channel_type") == "im":
         text = (event.get("text") or "").strip()
         thread = event.get("thread_ts")
@@ -459,7 +520,8 @@ async def _handle_slash(payload: dict) -> None:
     channel = payload.get("channel_id") or ""
     lang = await _user_lang(user)
 
-    if command.endswith("lingua"):
+    name = command.lstrip("/")
+    if name in ("wiki-lang", "wiki-lingua"):
         code = arg[:2]
         if code in SUPPORTED_LANGS:
             set_pref(user, code)
@@ -470,7 +532,11 @@ async def _handle_slash(payload: dict) -> None:
             await _post(channel, _text(lang, "langUsage", current=current))
         return
 
-    if command.endswith("nuova") or command.endswith("new"):
+    if name in ("wiki-help", "wiki-aiuto"):
+        await _post(channel, _text(lang, "help"))
+        return
+
+    if name in ("wiki-new", "wiki-nuova"):
         if payload.get("channel_name") == "directmessage":
             bump_gen(user)
             await _post(channel, _text(lang, "newChat"))
@@ -478,7 +544,7 @@ async def _handle_slash(payload: dict) -> None:
             await _post(channel, _text(lang, "newChatChannel"))
         return
 
-    if command.endswith("novita") or command.endswith("news"):
+    if name in ("wiki-news", "wiki-novita"):
         lines = [_text(lang, "newsTitle")]
         shown = 0
         for release in recent_releases(3):
