@@ -1131,10 +1131,13 @@ async def _open_lang_modal(trigger_id: str, channel: str, message_ts: str, user:
         return
     current = get_pref(user) or (lang or "en")
     options = [
-        {"text": {"type": "plain_text", "text": code.upper()}, "value": code}
-        for code in SUPPORTED_LANGS
+        {"text": {"type": "plain_text", "text": "Auto"}, "value": ""},
+        *[
+            {"text": {"type": "plain_text", "text": code.upper()}, "value": code}
+            for code in SUPPORTED_LANGS
+        ],
     ]
-    initial = next((o for o in options if o["value"] == current), options[1])
+    initial = next((o for o in options if o["value"] == current), options[0])
     await _api(
         "views.open",
         trigger_id=trigger_id,
@@ -1230,14 +1233,21 @@ async def _handle_interaction(payload: dict) -> None:
             except Exception:
                 code = ""
             user = (payload.get("user") or {}).get("id") or ""
-            if code in SUPPORTED_LANGS:
+            if code in SUPPORTED_LANGS or code == "":
                 set_pref(user, code)
                 _lang_cache.pop(user, None)
-                await _post(
-                    meta.get("channel") or "",
-                    _text(code, "langSet", code=code.upper()),
-                    meta.get("ts") or None,
-                )
+                if code:
+                    await _post(
+                        meta.get("channel") or "",
+                        _text(code, "langSet", code=code.upper()),
+                        meta.get("ts") or None,
+                    )
+                else:
+                    await _post(
+                        meta.get("channel") or "",
+                        "🌍 Auto: rispondo nella lingua del messaggio (default English).",
+                        meta.get("ts") or None,
+                    )
             return
         if view.get("callback_id") != "fb_comment":
             return
