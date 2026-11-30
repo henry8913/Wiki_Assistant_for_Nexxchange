@@ -49,6 +49,7 @@ TEXTS = {
         "langUsage": "Lingua attuale: *{current}*. Uso: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Note di rilascio*",
         "noNews": "Nessuna novità recente.",
+        "images": "🖼️ Screenshot dal wiki",
         "newChat": "🆕 Nuova conversazione avviata. Scrivi la tua domanda.",
         "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
         "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio",
@@ -59,6 +60,7 @@ TEXTS = {
         "langUsage": "Current language: *{current}*. Usage: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Release notes*",
         "noNews": "No recent updates.",
+        "images": "🖼️ Screenshots from the wiki",
         "newChat": "🆕 New conversation started. Ask your question.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
         "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message",
@@ -69,6 +71,7 @@ TEXTS = {
         "langUsage": "Langue actuelle : *{current}*. Utilisation : `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Notes de version*",
         "noNews": "Aucune nouveauté récente.",
+        "images": "🖼️ Captures d'écran du wiki",
         "newChat": "🆕 Nouvelle conversation démarrée. Posez votre question.",
         "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
         "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message",
@@ -79,6 +82,7 @@ TEXTS = {
         "langUsage": "Aktuelle Sprache: *{current}*. Verwendung: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Versionshinweise*",
         "noNews": "Keine neuen Änderungen.",
+        "images": "🖼️ Screenshots aus dem Wiki",
         "newChat": "🆕 Neue Unterhaltung gestartet. Stelle deine Frage.",
         "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
         "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht",
@@ -89,6 +93,7 @@ TEXTS = {
         "langUsage": "Huidige taal: *{current}*. Gebruik: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Releaseopmerkingen*",
         "noNews": "Geen recente wijzigingen.",
+        "images": "🖼️ Screenshots uit de wiki",
         "newChat": "🆕 Nieuw gesprek gestart. Stel je vraag.",
         "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
         "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht",
@@ -450,23 +455,20 @@ async def answer_and_post(
     parts = split_text(text)
     blocks = image_blocks(images)
 
-    # Il primo pezzo porta anche le immagini; i successivi restano testo.
+    # Il testo va SEMPRE senza blocchi: se passiamo dei blocks Slack mostra
+    # quelli e nasconde il testo (era il bug "solo immagini").
     if ts:
-        result = await _update(channel, ts, parts[0], blocks)
+        await _update(channel, ts, parts[0])
     else:
-        result = await _post(channel, parts[0], thread_ts, blocks)
-
-    # Se Slack rifiuta i blocchi, la risposta deve arrivare lo stesso.
-    if blocks and not result.get("ok") and result.get("error") == "invalid_blocks":
-        if ts:
-            await _update(channel, ts, parts[0])
-        else:
-            await _post(channel, parts[0], thread_ts)
-        await _post(channel, "🖼️ Screenshot dal wiki", thread_ts, blocks)
+        await _post(channel, parts[0], thread_ts)
 
     # Nei canali si continua nel thread; in DM i pezzi restano messaggi normali.
     for part in parts[1:]:
         await _post(channel, part, thread_ts)
+
+    # Le immagini in un messaggio a parte, così il testo resta leggibile.
+    if blocks:
+        await _post(channel, "🖼️ " + _text(lang, "images"), thread_ts, blocks)
 
 
 # ---------------------------------------------------------------------------
