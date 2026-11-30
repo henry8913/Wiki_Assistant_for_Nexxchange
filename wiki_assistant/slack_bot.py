@@ -297,6 +297,8 @@ async def _api(method: str, **payload) -> dict:
         return {"ok": False, "error": "http"}
     if not data.get("ok"):
         print(f"[slack] {method} errore: {data.get('error')}", flush=True)
+        if data.get("error") == "invalid_blocks":
+            print(f"[slack] blocks: {json.dumps(payload.get('blocks'), ensure_ascii=False)[:1200]}", flush=True)
     return data
 
 
@@ -409,6 +411,38 @@ def split_text(text: str, limit: int = MAX_PART) -> list[str]:
     return [p for p in parts if p] or [""]
 
 
+def clean_alt(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "screenshot")).strip()[:1900] or "screenshot"
+
+
+def images_from_references(references) -> list[dict]:
+    """Immagini delle pagine recuperate, se il modello non le ha citate."""
+    found: list[dict] = []
+    seen: set[str] = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            images = node.get("images")
+            if isinstance(images, list):
+                for item in images:
+                    if not isinstance(item, dict):
+                        continue
+                    url = absolute_url(str(item.get("url") or ""))
+                    if url and url not in seen:
+                        seen.add(url)
+                        found.append(
+                            {"url": url, "alt": clean_alt(str(item.get("description") or ""))}
+                        )
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(references)
+    return found[:MAX_IMAGES]
+
+
 def image_blocks(images: list[dict]) -> list[dict] | None:
     if not images:
         return None
@@ -416,7 +450,7 @@ def image_blocks(images: list[dict]) -> list[dict] | None:
         {
             "type": "image",
             "image_url": image["url"],
-            "alt_text": image["alt"] or "screenshot",
+            "alt_text": clean_alt(image.get("alt") or ""),
         }
         for image in images
     ]
@@ -452,6 +486,8 @@ async def answer_and_post(
         content = "Non ho trovato una risposta utile nel wiki."
 
     text, images = format_for_slack(content)
+    if not images:
+        images = images_from_references(getattr(run, "references", None))
     parts = split_text(text)
     blocks = image_blocks(images)
 
