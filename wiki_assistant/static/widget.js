@@ -141,7 +141,15 @@
 
   function detectLang() {
     var stored = '';
-    try { stored = localStorage.getItem('ws_lang') || ''; } catch (e) {}
+    try {
+      // Una tantum: chi aveva una lingua salvata dalle versioni precedenti
+      // torna su Auto (poi puo' sceglierne una quando vuole).
+      if (localStorage.getItem('ws_lang_v') !== '2') {
+        localStorage.removeItem('ws_lang');
+        localStorage.setItem('ws_lang_v', '2');
+      }
+      stored = localStorage.getItem('ws_lang') || '';
+    } catch (e) {}
     if (stored === 'auto') return 'auto';
     if (I18N[stored]) return stored;
     // Default: Auto (interfaccia nella lingua del browser, risposte nella
