@@ -1219,10 +1219,12 @@ async def _handle_interaction(payload: dict) -> None:
             return
 
         trigger = payload.get("trigger_id") or ""
-        print(f"[slack] trigger: {bool(trigger)} | row: {bool(row)}", flush=True)
         if not trigger:
             return
-        await _open_lang_modal(trigger, channel, message_ts, user, lang, action_id)
+        if action_id == "fb_down":
+            await _open_comment_modal(trigger, channel, message_ts, lang)
+        else:
+            await _open_lang_modal(trigger, channel, message_ts, user, lang, action_id)
         return
 
     if kind == "view_submission":
