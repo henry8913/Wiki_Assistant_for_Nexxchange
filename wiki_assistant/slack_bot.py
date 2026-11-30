@@ -53,6 +53,10 @@ TEXTS = {
         "fbUp": "👍 Utile",
         "fbDown": "👎 Non utile",
         "fbThanks": "✅ Grazie per il feedback!",
+        "fbTitle": "Feedback",
+        "fbLabel": "Cosa manca o cosa non torna? (facoltativo)",
+        "fbSend": "Invia",
+        "fbCancel": "Annulla",
         "newChat": "🆕 *Nuova conversazione* — scrivi la tua domanda rispondendo in questo thread. Le altre conversazioni restano separate.",
         "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
         "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio\n\n📂 Codice: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -67,6 +71,10 @@ TEXTS = {
         "fbUp": "👍 Useful",
         "fbDown": "👎 Not useful",
         "fbThanks": "✅ Thanks for the feedback!",
+        "fbTitle": "Feedback",
+        "fbLabel": "What is missing or wrong? (optional)",
+        "fbSend": "Send",
+        "fbCancel": "Cancel",
         "newChat": "🆕 *New conversation* — ask your question by replying in this thread. Other conversations stay separate.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
         "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -81,6 +89,10 @@ TEXTS = {
         "fbUp": "👍 Utile",
         "fbDown": "👎 Pas utile",
         "fbThanks": "✅ Merci pour votre retour !",
+        "fbTitle": "Retour",
+        "fbLabel": "Que manque-t-il ou que ne va pas ? (facultatif)",
+        "fbSend": "Envoyer",
+        "fbCancel": "Annuler",
         "newChat": "🆕 *Nouvelle conversation* — posez votre question en répondant dans ce fil. Les autres conversations restent séparées.",
         "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
         "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message\n\n📂 Code : <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -95,6 +107,10 @@ TEXTS = {
         "fbUp": "👍 Hilfreich",
         "fbDown": "👎 Nicht hilfreich",
         "fbThanks": "✅ Danke für dein Feedback!",
+        "fbTitle": "Feedback",
+        "fbLabel": "Was fehlt oder stimmt nicht? (optional)",
+        "fbSend": "Senden",
+        "fbCancel": "Abbrechen",
         "newChat": "🆕 *Neue Unterhaltung* — stelle deine Frage als Antwort in diesem Thread. Die anderen Unterhaltungen bleiben getrennt.",
         "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
         "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -109,6 +125,10 @@ TEXTS = {
         "fbUp": "👍 Nuttig",
         "fbDown": "👎 Niet nuttig",
         "fbThanks": "✅ Bedankt voor je feedback!",
+        "fbTitle": "Feedback",
+        "fbLabel": "Wat ontbreekt of klopt niet? (optioneel)",
+        "fbSend": "Verstuur",
+        "fbCancel": "Annuleren",
         "newChat": "🆕 *Nieuw gesprek* — stel je vraag door in deze thread te antwoorden. Andere gesprekken blijven gescheiden.",
         "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
         "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -888,42 +908,126 @@ async def _slack_user_name(user_id: str) -> str:
     return (user.get("real_name") or user.get("name") or user_id)[:80]
 
 
-async def _handle_interaction(payload: dict) -> None:
-    """Click sui pulsanti 👍/👎 sotto una risposta."""
-    if payload.get("type") != "block_actions":
-        return
-    actions = payload.get("actions") or []
-    if not actions:
-        return
-    action = actions[0]
-    action_id = action.get("action_id")
-    if action_id not in ("fb_up", "fb_down"):
-        return
-
+async def _save_feedback(
+    channel: str,
+    message_ts: str,
+    user: str,
+    rating: str,
+    comment: str = "",
+) -> None:
     from wiki_assistant.feedback import add_feedback
 
-    user = (payload.get("user") or {}).get("id") or ""
-    channel = (payload.get("channel") or {}).get("id") or ""
-    message_ts = (payload.get("message") or {}).get("ts") or ""
     row = find_message(channel, message_ts)
     if not row:
         return
     if not register_vote(channel, message_ts, user):
         return
-
     lang = row.get("language") or ""
     reporter = await _slack_user_name(user)
     await asyncio.to_thread(
         add_feedback,
-        rating="up" if action_id == "fb_up" else "down",
+        rating=rating,
         session_id="",
         language=lang,
         question=row.get("question") or "",
         answer=row.get("answer") or "",
-        comment="",
+        comment=comment[:1000],
         reporter=reporter,
     )
     await _post(channel, _text(lang, "fbThanks"), message_ts)
+
+
+async def _open_comment_modal(trigger_id: str, channel: str, message_ts: str, lang: str) -> None:
+    """Popup per il commento del 👎 (come il campo del sito)."""
+    await _api(
+        "views.open",
+        trigger_id=trigger_id,
+        view={
+            "type": "modal",
+            "callback_id": "fb_comment",
+            "private_metadata": json.dumps(
+                {"channel": channel, "ts": message_ts, "lang": lang}
+            ),
+            "title": {"type": "plain_text", "text": "Feedback"},
+            "submit": {"type": "plain_text", "text": _text(lang, "fbSend")},
+            "close": {"type": "plain_text", "text": _text(lang, "fbCancel")},
+            "blocks": [
+                {
+                    "type": "input",
+                    "block_id": "comment",
+                    "optional": True,
+                    "label": {"type": "plain_text", "text": _text(lang, "fbLabel")},
+                    "element": {
+                        "type": "plain_text_input",
+                        "action_id": "text",
+                        "multiline": True,
+                    },
+                }
+            ],
+        },
+    )
+
+
+async def _handle_interaction(payload: dict) -> None:
+    """Pulsanti 👍/👎 e popup del commento."""
+    kind = payload.get("type")
+
+    if kind == "block_actions":
+        actions = payload.get("actions") or []
+        if not actions:
+            return
+        action = actions[0]
+        action_id = action.get("action_id")
+        if action_id not in ("fb_up", "fb_down"):
+            return
+
+        user = (payload.get("user") or {}).get("id") or ""
+        channel = (payload.get("channel") or {}).get("id") or ""
+        message_ts = (payload.get("message") or {}).get("ts") or ""
+
+        if action_id == "fb_up":
+            await _save_feedback(channel, message_ts, user, "up")
+            return
+
+        row = find_message(channel, message_ts)
+        if not row:
+            return
+        trigger = payload.get("trigger_id") or ""
+        if not trigger:
+            return
+        await _open_comment_modal(
+            trigger, channel, message_ts, row.get("language") or ""
+        )
+        return
+
+    if kind == "view_submission":
+        view = payload.get("view") or {}
+        if view.get("callback_id") != "fb_comment":
+            return
+        try:
+            meta = json.loads(view.get("private_metadata") or "{}")
+        except Exception:
+            return
+        comment = ""
+        try:
+            comment = (
+                view.get("state", {})
+                .get("values", {})
+                .get("comment", {})
+                .get("text", {})
+                .get("value")
+                or ""
+            )
+        except Exception:
+            comment = ""
+        user = (payload.get("user") or {}).get("id") or ""
+        await _save_feedback(
+            meta.get("channel") or "",
+            meta.get("ts") or "",
+            user,
+            "down",
+            comment.strip(),
+        )
 
 
 async def _safe_interaction(payload: dict) -> None:
@@ -982,7 +1086,7 @@ async def _connect_once() -> None:
 
             if kind == "interactive":
                 payload = message.get("payload") or {}
-                if payload.get("type") == "block_actions":
+                if payload.get("type") in ("block_actions", "view_submission"):
                     asyncio.create_task(_safe_interaction(payload))
                 continue
 
