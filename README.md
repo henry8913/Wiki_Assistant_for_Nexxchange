@@ -346,6 +346,26 @@ ADMIN_USERS=henry:password1,roman:password2
 
 ---
 
+## 💬 Slack (Socket Mode)
+
+Lo stesso assistente è disponibile **dentro Slack**: menzioni nei canali e
+messaggi diretti. Usa la **Socket Mode**, quindi non serve esporre endpoint
+pubblici né configurare il signing secret: il server apre una connessione in
+uscita verso Slack.
+
+```env
+SLACK_BOT_TOKEN=xoxb-...   # invio messaggi
+SLACK_APP_TOKEN=xapp-...   # connessione Socket Mode
+```
+
+- Se le due variabili sono vuote, l'integrazione resta **spenta**
+- Un **thread = una conversazione**: la memoria funziona come nella chat web
+- Le risposte includono link e **immagini** del wiki (max 3)
+- Per usarlo in un canale: `/invite @Wiki Assistant`, poi menzionalo
+- Per i DM: App Home → Messages Tab attiva
+
+---
+
 ## 🚀 Deploy automatico
 
 A ogni push sul branch `main`, GitHub Actions esegue il deploy sul server di produzione:

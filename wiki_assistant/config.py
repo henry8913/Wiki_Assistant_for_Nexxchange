@@ -96,6 +96,14 @@ POLL_MAX_MINUTES: int = int(_env("POLL_MAX_MINUTES", "30"))
 WEBHOOK_SECRET: str = _env("WEBHOOK_SECRET")
 
 # ---------------------------------------------------------------------------
+# Slack (Socket Mode): stesso assistente dentro Slack
+# ---------------------------------------------------------------------------
+# Bot token (xoxb-...) per inviare messaggi; app token (xapp-...) per la Socket Mode.
+# Se mancano, l'integrazione Slack resta spenta.
+SLACK_BOT_TOKEN: str = _env("SLACK_BOT_TOKEN")
+SLACK_APP_TOKEN: str = _env("SLACK_APP_TOKEN")
+
+# ---------------------------------------------------------------------------
 # Pannello admin (feedback / note di rilascio)
 # ---------------------------------------------------------------------------
 # Utenti separati da virgola nel formato utente:password

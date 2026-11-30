@@ -1,4 +1,5 @@
 import base64
+from contextlib import asynccontextmanager
 import hashlib
 import hmac
 import re
@@ -736,6 +737,34 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# AgentOS definisce il proprio lifespan, quindi gli handler on_event non
+# vengono eseguiti: avvolgiamo il lifespan esistente per avviare/fermare Slack.
+_inner_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def _lifespan_with_slack(app_instance):
+    async with _inner_lifespan(app_instance) as state:
+        try:
+            from wiki_assistant.slack_bot import start as slack_start
+
+            await slack_start()
+        except Exception as exc:
+            print(f"[slack] avvio non riuscito: {exc}", flush=True)
+        try:
+            yield state
+        finally:
+            try:
+                from wiki_assistant.slack_bot import stop as slack_stop
+
+                await slack_stop()
+            except Exception:
+                pass
+
+
+app.router.lifespan_context = _lifespan_with_slack
+
 
 if __name__ == "__main__":
     agent_os.serve(
