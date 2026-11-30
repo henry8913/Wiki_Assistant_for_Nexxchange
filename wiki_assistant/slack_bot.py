@@ -1193,8 +1193,15 @@ async def _handle_interaction(payload: dict) -> None:
             return
 
         if action_id == "close_thread":
-            for item_ts in row.get("ts_list") or []:
-                await _api("chat.delete", channel=channel, ts=item_ts)
+            # Cancella tutti i messaggi del bot nella conversazione (thread),
+            # lasciando le domande degli utenti.
+            thread = (payload.get("message") or {}).get("thread_ts") or message_ts
+            replies = await _get_api(
+                "conversations.replies", channel=channel, ts=thread, limit=200
+            )
+            for item in replies.get("messages") or []:
+                if item.get("bot_id") or item.get("user") == _bot_user_id:
+                    await _api("chat.delete", channel=channel, ts=item.get("ts"))
             return
 
         if action_id == "share_thread":
