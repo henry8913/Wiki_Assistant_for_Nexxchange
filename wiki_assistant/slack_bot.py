@@ -1130,6 +1130,7 @@ async def _open_lang_modal(trigger_id: str, channel: str, message_ts: str, user:
     if action_id != "lang_open":
         return
     current = get_pref(user) or "auto"
+    text_lang = get_pref(user) or (lang if lang in SUPPORTED_LANGS else "en")
     options = [
         {"text": {"type": "plain_text", "text": "Auto"}, "value": "auto"},
         *[
@@ -1145,14 +1146,14 @@ async def _open_lang_modal(trigger_id: str, channel: str, message_ts: str, user:
             "type": "modal",
             "callback_id": "lang_select",
             "private_metadata": json.dumps({"channel": channel, "ts": message_ts}),
-            "title": {"type": "plain_text", "text": _text(current, "langTitle")},
-            "submit": {"type": "plain_text", "text": _text(current, "fbSend")},
-            "close": {"type": "plain_text", "text": _text(current, "fbCancel")},
+            "title": {"type": "plain_text", "text": _text(text_lang, "langTitle")},
+            "submit": {"type": "plain_text", "text": _text(text_lang, "fbSend")},
+            "close": {"type": "plain_text", "text": _text(text_lang, "fbCancel")},
             "blocks": [
                 {
                     "type": "input",
                     "block_id": "lang",
-                    "label": {"type": "plain_text", "text": _text(current, "langLabel")},
+                    "label": {"type": "plain_text", "text": _text(text_lang, "langLabel")},
                     "element": {
                         "type": "static_select",
                         "action_id": "code",
