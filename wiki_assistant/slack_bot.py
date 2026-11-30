@@ -256,6 +256,20 @@ async def _update(channel: str, ts: str, text: str, blocks=None) -> dict:
     return await _api("chat.update", **payload)
 
 
+async def _get_api(method: str, **params) -> dict:
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.get(
+                f"{API}/{method}",
+                headers={"Authorization": f"Bearer {SLACK_BOT_TOKEN}"},
+                params=params,
+            )
+            return response.json()
+    except Exception as exc:
+        print(f"[slack] {method}: {exc}", flush=True)
+        return {"ok": False, "error": "http"}
+
+
 async def _user_lang(user_id: str) -> str:
     """Lingua dell'utente Slack (it/en/fr/de/nl), se disponibile."""
     if not user_id:
@@ -266,7 +280,7 @@ async def _user_lang(user_id: str) -> str:
     if pref in SUPPORTED_LANGS:
         _lang_cache[user_id] = pref
         return pref
-    data = await _api("users.info", user=user_id)
+    data = await _get_api("users.info", user=user_id)
     locale = ((data.get("user") or {}).get("locale") or "")[:2].lower()
     lang = locale if locale in SUPPORTED_LANGS else ""
     _lang_cache[user_id] = lang
