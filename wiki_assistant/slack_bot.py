@@ -477,7 +477,7 @@ def images_from_references(references) -> list[dict]:
     return found[:MAX_IMAGES]
 
 
-def section_blocks(text: str, limit: int = 2900) -> list[dict]:
+def section_blocks(text: str, limit: int = 700) -> list[dict]:
     blocks = []
     for chunk in split_text(text, limit):
         if chunk.strip():
