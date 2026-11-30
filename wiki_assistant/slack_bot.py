@@ -482,6 +482,36 @@ async def _get_api(method: str, **params) -> dict:
         return {"ok": False, "error": "http"}
 
 
+_LANG_HINTS = {
+    "it": {"il", "lo", "la", "gli", "che", "come", "per", "con", "una", "uno", "sono",
+           "questo", "cosa", "posso", "devo", "dove", "quando", "perché", "grazie",
+           "ciao", "anche", "più", "senza", "fare", "creare", "impostare"},
+    "en": {"the", "how", "what", "with", "this", "that", "can", "do", "does", "where",
+           "when", "why", "thanks", "hello", "please", "need", "want", "make", "create",
+           "set", "up", "and", "for"},
+    "fr": {"le", "la", "les", "des", "une", "un", "comment", "pour", "avec", "que",
+           "qui", "quoi", "merci", "bonjour", "je", "vous", "nous", "créer", "faire",
+           "et", "dans"},
+    "de": {"der", "die", "das", "und", "wie", "was", "mit", "für", "ein", "eine", "ich",
+           "sie", "wir", "danke", "hallo", "erstellen", "kann", "muss", "nicht", "auf"},
+    "nl": {"de", "het", "een", "en", "hoe", "wat", "met", "voor", "ik", "wij", "dank",
+           "hallo", "maken", "kan", "moet", "niet", "van"},
+}
+
+
+def detect_language(text: str) -> str:
+    """Lingua probabile del messaggio; "" se non e' chiaro."""
+    words = re.findall(r"[a-zàèéìòùäöüßç]+", (text or "").lower())
+    if not words:
+        return ""
+    scores = {
+        lang: sum(1 for word in words if word in hints)
+        for lang, hints in _LANG_HINTS.items()
+    }
+    best = max(scores, key=scores.get)
+    return best if scores[best] >= 1 and list(scores.values()).count(scores[best]) == 1 else ""
+
+
 async def _user_lang(user_id: str) -> str:
     """Lingua dell'utente Slack (it/en/fr/de/nl), se disponibile."""
     if not user_id:
@@ -807,7 +837,7 @@ async def _handle(event: dict) -> None:
     if not text:
         text = "Ciao! Fammi una domanda sul manuale GolfSuite."
 
-    lang = await _user_lang(user)
+    lang = await _user_lang(user) or detect_language(text) or "en"
     await answer_and_post(text, channel, thread, session, lang, user)
 
 
