@@ -37,6 +37,7 @@ MAX_IMAGES = 3           # come nella chat web
 
 _task: asyncio.Task | None = None
 _bot_user_id = ""
+_workspace_url = "https://slack.com/"
 _seen: set[str] = set()
 _lang_cache: dict[str, str] = {}
 
@@ -57,6 +58,13 @@ TEXTS = {
         "fbLabel": "Cosa manca o cosa non torna?",
         "fbSend": "Invia",
         "fbCancel": "Annulla",
+        "fbLang": "🌍 Lingua",
+        "fbClose": "🗑️ Chiudi",
+        "fbShare": "📢 Condividi",
+        "fbClosed": "🗑️ Conversazione chiusa.",
+        "fbShared": "📢 Link condiviso nel canale.",
+        "langTitle": "Lingua",
+        "langLabel": "Scegli la lingua",
         "newChat": "🆕 *Nuova conversazione* — scrivi la tua domanda rispondendo in questo thread. Le altre conversazioni restano separate.",
         "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
         "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio\n\n📂 Codice: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -75,6 +83,13 @@ TEXTS = {
         "fbLabel": "What is missing or wrong?",
         "fbSend": "Send",
         "fbCancel": "Cancel",
+        "fbLang": "🌍 Language",
+        "fbClose": "🗑️ Close",
+        "fbShare": "📢 Share",
+        "fbClosed": "🗑️ Conversation closed.",
+        "fbShared": "📢 Link shared in the channel.",
+        "langTitle": "Language",
+        "langLabel": "Choose the language",
         "newChat": "🆕 *New conversation* — ask your question by replying in this thread. Other conversations stay separate.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
         "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -93,6 +108,13 @@ TEXTS = {
         "fbLabel": "Que manque-t-il ou que ne va pas ?",
         "fbSend": "Envoyer",
         "fbCancel": "Annuler",
+        "fbLang": "🌍 Langue",
+        "fbClose": "🗑️ Fermer",
+        "fbShare": "📢 Partager",
+        "fbClosed": "🗑️ Conversation fermée.",
+        "fbShared": "📢 Lien partagé dans le canal.",
+        "langTitle": "Langue",
+        "langLabel": "Choisissez la langue",
         "newChat": "🆕 *Nouvelle conversation* — posez votre question en répondant dans ce fil. Les autres conversations restent séparées.",
         "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
         "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message\n\n📂 Code : <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -111,6 +133,13 @@ TEXTS = {
         "fbLabel": "Was fehlt oder stimmt nicht?",
         "fbSend": "Senden",
         "fbCancel": "Abbrechen",
+        "fbLang": "🌍 Sprache",
+        "fbClose": "🗑️ Schließen",
+        "fbShare": "📢 Teilen",
+        "fbClosed": "🗑️ Unterhaltung geschlossen.",
+        "fbShared": "📢 Link im Kanal geteilt.",
+        "langTitle": "Sprache",
+        "langLabel": "Sprache wählen",
         "newChat": "🆕 *Neue Unterhaltung* — stelle deine Frage als Antwort in diesem Thread. Die anderen Unterhaltungen bleiben getrennt.",
         "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
         "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -129,6 +158,13 @@ TEXTS = {
         "fbLabel": "Wat ontbreekt of klopt niet?",
         "fbSend": "Verstuur",
         "fbCancel": "Annuleren",
+        "fbLang": "🌍 Taal",
+        "fbClose": "🗑️ Sluiten",
+        "fbShare": "📢 Delen",
+        "fbClosed": "🗑️ Gesprek gesloten.",
+        "fbShared": "📢 Link gedeeld in het kanaal.",
+        "langTitle": "Taal",
+        "langLabel": "Kies de taal",
         "newChat": "🆕 *Nieuw gesprek* — stel je vraag door in deze thread te antwoorden. Andere gesprekken blijven gescheiden.",
         "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
         "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -222,7 +258,7 @@ def _ensure_messages() -> None:
                     f"CREATE TABLE IF NOT EXISTS {messages} ("
                     f"channel VARCHAR(32), ts VARCHAR(32), question TEXT, "
                     f"answer TEXT, language VARCHAR(8), user_id VARCHAR(32), "
-                    f"created_at DOUBLE PRECISION, PRIMARY KEY (channel, ts))"
+                    f"created_at DOUBLE PRECISION, ts_list TEXT, PRIMARY KEY (channel, ts))"
                 )
             )
             conn.execute(
@@ -230,6 +266,17 @@ def _ensure_messages() -> None:
                     f"CREATE TABLE IF NOT EXISTS {votes} ("
                     f"channel VARCHAR(32), ts VARCHAR(32), user_id VARCHAR(32), "
                     f"PRIMARY KEY (channel, ts, user_id))"
+                )
+            )
+            conn.execute(
+                text(f"ALTER TABLE {messages} ADD COLUMN IF NOT EXISTS ts_list TEXT")
+            )
+            threads = _slack_table(conn, "wiki_slack_threads")
+            conn.execute(
+                text(
+                    f"CREATE TABLE IF NOT EXISTS {threads} ("
+                    f"channel VARCHAR(32), thread_ts VARCHAR(32), "
+                    f"PRIMARY KEY (channel, thread_ts))"
                 )
             )
             conn.commit()
@@ -240,7 +287,7 @@ def _ensure_messages() -> None:
         engine.dispose()
 
 
-def record_message(channel: str, ts: str, question: str, answer: str, language: str, user_id: str) -> None:
+def record_message(channel: str, ts: str, question: str, answer: str, language: str, user_id: str, ts_list: list[str] | None = None) -> None:
     if not (channel and ts):
         return
     _ensure_messages()
@@ -250,11 +297,11 @@ def record_message(channel: str, ts: str, question: str, answer: str, language: 
             name = _slack_table(conn, "wiki_slack_messages")
             conn.execute(
                 text(
-                    f"INSERT INTO {name} (channel, ts, question, answer, language, user_id, created_at) "
-                    f"VALUES (:c, :t, :q, :a, :l, :u, :ts) "
-                    f"ON CONFLICT (channel, ts) DO NOTHING"
+                    f"INSERT INTO {name} (channel, ts, question, answer, language, user_id, created_at, ts_list) "
+                    f"VALUES (:c, :t, :q, :a, :l, :u, :ts, :list) "
+                    f"ON CONFLICT (channel, ts) DO UPDATE SET ts_list = :list"
                 ),
-                {"c": channel, "t": ts, "q": question[:4000], "a": answer[:8000], "l": language[:8], "u": user_id[:32], "ts": time.time()},
+                {"c": channel, "t": ts, "q": question[:4000], "a": answer[:8000], "l": language[:8], "u": user_id[:32], "ts": time.time(), "list": json.dumps(ts_list or [])},
             )
             conn.commit()
     except Exception as exc:
@@ -270,14 +317,56 @@ def find_message(channel: str, ts: str) -> dict | None:
         with engine.connect() as conn:
             name = _slack_table(conn, "wiki_slack_messages")
             row = conn.execute(
-                text(f"SELECT question, answer, language, user_id FROM {name} WHERE channel = :c AND ts = :t"),
+                text(f"SELECT question, answer, language, user_id, ts_list FROM {name} WHERE channel = :c AND ts = :t"),
                 {"c": channel, "t": ts},
             ).fetchone()
             if not row:
                 return None
-            return {"question": row[0], "answer": row[1], "language": row[2], "user_id": row[3]}
+            try:
+                ts_list = json.loads(row[4] or "[]")
+            except Exception:
+                ts_list = []
+            return {"question": row[0], "answer": row[1], "language": row[2], "user_id": row[3], "ts_list": ts_list}
     except Exception:
         return None
+    finally:
+        engine.dispose()
+
+
+def register_thread(channel: str, thread_ts: str) -> None:
+    if not (channel and thread_ts):
+        return
+    _ensure_messages()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _slack_table(conn, "wiki_slack_threads")
+            conn.execute(
+                text(f"INSERT INTO {name} (channel, thread_ts) VALUES (:c, :t) ON CONFLICT DO NOTHING"),
+                {"c": channel, "t": thread_ts},
+            )
+            conn.commit()
+    except Exception:
+        pass
+    finally:
+        engine.dispose()
+
+
+def is_our_thread(channel: str, thread_ts: str) -> bool:
+    if not (channel and thread_ts):
+        return False
+    _ensure_messages()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _slack_table(conn, "wiki_slack_threads")
+            row = conn.execute(
+                text(f"SELECT 1 FROM {name} WHERE channel = :c AND thread_ts = :t"),
+                {"c": channel, "t": thread_ts},
+            ).fetchone()
+            return bool(row)
+    except Exception:
+        return False
     finally:
         engine.dispose()
 
@@ -729,6 +818,7 @@ async def answer_and_post(
     session_id: str,
     lang: str = "",
     user_id: str = "",
+    is_dm: bool = False,
 ) -> None:
     placeholder = await _post(channel, "🔎 Cerco nel wiki…", thread_ts)
     ts = placeholder.get("ts") or ""
@@ -760,45 +850,70 @@ async def answer_and_post(
     # Blocchi in ordine: testo, immagine, testo... come nella chat web.
     messages = interleaved_messages(segments)
     if messages:
-        messages[-1]["blocks"].append(
+        elements = [
             {
-                "type": "actions",
-                "block_id": "feedback",
-                "elements": [
-                    {
-                        "type": "button",
-                        "action_id": "fb_up",
-                        "text": {"type": "plain_text", "text": _text(lang, "fbUp")},
-                        "value": "up",
-                    },
-                    {
-                        "type": "button",
-                        "action_id": "fb_down",
-                        "text": {"type": "plain_text", "text": _text(lang, "fbDown")},
-                        "value": "down",
-                    },
-                ],
-            }
+                "type": "button",
+                "action_id": "fb_up",
+                "text": {"type": "plain_text", "text": _text(lang, "fbUp")},
+                "value": "up",
+            },
+            {
+                "type": "button",
+                "action_id": "fb_down",
+                "text": {"type": "plain_text", "text": _text(lang, "fbDown")},
+                "value": "down",
+            },
+            {
+                "type": "button",
+                "action_id": "lang_open",
+                "text": {"type": "plain_text", "text": _text(lang, "fbLang")},
+                "value": "lang",
+            },
+            {
+                "type": "button",
+                "action_id": "close_thread",
+                "text": {"type": "plain_text", "text": _text(lang, "fbClose")},
+                "value": "close",
+                "style": "danger",
+            },
+        ]
+        if not is_dm:
+            elements.append(
+                {
+                    "type": "button",
+                    "action_id": "share_thread",
+                    "text": {"type": "plain_text", "text": _text(lang, "fbShare")},
+                    "value": "share",
+                }
+            )
+        messages[-1]["blocks"].append(
+            {"type": "actions", "block_id": "feedback", "elements": elements}
         )
 
     last_ts = ""
+    posted_list: list[str] = []
     for index, message in enumerate(messages):
         if index == 0 and ts:
             result = await _update(channel, ts, message["text"], message["blocks"])
             if result.get("ok"):
                 last_ts = ts
+                posted_list.append(ts)
             else:
                 # Se l'aggiornamento fallisce, il placeholder resterebbe
                 # "Cerco nel wiki...": pubblico la risposta e lo cancello.
                 posted = await _post(channel, message["text"], thread_ts, message["blocks"])
                 last_ts = posted.get("ts") or ""
+                if last_ts:
+                    posted_list.append(last_ts)
                 await _api("chat.delete", channel=channel, ts=ts)
         else:
             posted = await _post(channel, message["text"], thread_ts, message["blocks"])
             last_ts = posted.get("ts") or last_ts
+            if posted.get("ts"):
+                posted_list.append(posted["ts"])
 
     if last_ts:
-        record_message(channel, last_ts, question, content, lang, user_id)
+        record_message(channel, last_ts, question, content, lang, user_id, posted_list)
 
 
 # ---------------------------------------------------------------------------
@@ -815,9 +930,20 @@ async def _handle(event: dict) -> None:
         return
 
     kind = event.get("type")
+    is_dm = False
     if kind == "app_mention":
         text = _MENTION_RE.sub("", event.get("text") or "").strip()
         thread = event.get("thread_ts") or event.get("ts")
+        session = f"slack:{channel}:{thread}"
+        register_thread(channel, thread)
+    elif kind == "message" and event.get("channel_type") in ("channel", "group"):
+        # Dentro un nostro thread si puo' continuare senza menzionare il bot.
+        thread = event.get("thread_ts") or ""
+        if not thread or not is_our_thread(channel, thread):
+            return
+        text = (event.get("text") or "").strip()
+        if _bot_user_id and f"<@{_bot_user_id}>" in text:
+            return  # lo gestisce app_mention
         session = f"slack:{channel}:{thread}"
     elif kind == "app_home_opened":
         if event.get("tab") != "messages" or is_welcomed(user):
@@ -827,6 +953,7 @@ async def _handle(event: dict) -> None:
         return
     elif kind == "message" and event.get("channel_type") == "im":
         text = (event.get("text") or "").strip()
+        is_dm = True
         # Un messaggio "fuori thread" apre una nuova conversazione; le risposte
         # nel thread continuano quella conversazione (una sessione per thread).
         thread = event.get("thread_ts") or event.get("ts")
@@ -838,7 +965,7 @@ async def _handle(event: dict) -> None:
         text = "Ciao! Fammi una domanda sul manuale GolfSuite."
 
     lang = await _user_lang(user) or detect_language(text) or "en"
-    await answer_and_post(text, channel, thread, session, lang, user)
+    await answer_and_post(text, channel, thread, session, lang, user, is_dm)
 
 
 def _text(lang: str, key: str, **values) -> str:
@@ -867,7 +994,8 @@ async def _handle_slash(payload: dict) -> None:
         return
 
     if name in ("wiki-help", "wiki-aiuto"):
-        await _post(channel, _text(lang, "help"))
+        # Comandi e nomi sono internazionali: help sempre in inglese.
+        await _post(channel, _text("en", "help"))
         return
 
     if name in ("wiki-new", "wiki-nuova"):
@@ -998,6 +1126,42 @@ async def _open_comment_modal(trigger_id: str, channel: str, message_ts: str, la
     )
 
 
+async def _open_lang_modal(trigger_id: str, channel: str, message_ts: str, user: str, lang: str, action_id: str) -> None:
+    if action_id != "lang_open":
+        return
+    current = get_pref(user) or (lang or "en")
+    options = [
+        {"text": {"type": "plain_text", "text": code.upper()}, "value": code}
+        for code in SUPPORTED_LANGS
+    ]
+    initial = next((o for o in options if o["value"] == current), options[1])
+    await _api(
+        "views.open",
+        trigger_id=trigger_id,
+        view={
+            "type": "modal",
+            "callback_id": "lang_select",
+            "private_metadata": json.dumps({"channel": channel, "ts": message_ts}),
+            "title": {"type": "plain_text", "text": _text(current, "langTitle")},
+            "submit": {"type": "plain_text", "text": _text(current, "fbSend")},
+            "close": {"type": "plain_text", "text": _text(current, "fbCancel")},
+            "blocks": [
+                {
+                    "type": "input",
+                    "block_id": "lang",
+                    "label": {"type": "plain_text", "text": _text(current, "langLabel")},
+                    "element": {
+                        "type": "static_select",
+                        "action_id": "code",
+                        "options": options,
+                        "initial_option": initial,
+                    },
+                }
+            ],
+        },
+    )
+
+
 async def _handle_interaction(payload: dict) -> None:
     """Pulsanti 👍/👎 e popup del commento."""
     kind = payload.get("type")
@@ -1008,30 +1172,73 @@ async def _handle_interaction(payload: dict) -> None:
             return
         action = actions[0]
         action_id = action.get("action_id")
-        if action_id not in ("fb_up", "fb_down"):
+        if action_id not in ("fb_up", "fb_down", "lang_open", "close_thread", "share_thread"):
             return
 
         user = (payload.get("user") or {}).get("id") or ""
         channel = (payload.get("channel") or {}).get("id") or ""
         message_ts = (payload.get("message") or {}).get("ts") or ""
 
+        row = find_message(channel, message_ts)
+        if not row:
+            return
+        lang = row.get("language") or ""
+
         if action_id == "fb_up":
             await _save_feedback(channel, message_ts, user, "up")
             return
 
-        row = find_message(channel, message_ts)
-        if not row:
+        if action_id == "close_thread":
+            for item_ts in row.get("ts_list") or []:
+                await _api("chat.delete", channel=channel, ts=item_ts)
             return
+
+        if action_id == "share_thread":
+            link = (
+                f"{_workspace_url}archives/{channel}/p"
+                f"{message_ts.replace('.', '')}"
+            )
+            await _post(channel, f"📢 <{link}|Conversazione>", None)
+            await _post(channel, _text(lang, "fbShared"), message_ts)
+            return
+
         trigger = payload.get("trigger_id") or ""
         if not trigger:
             return
-        await _open_comment_modal(
-            trigger, channel, message_ts, row.get("language") or ""
-        )
+        await _open_lang_modal(trigger, channel, message_ts, user, lang, action_id)
         return
 
     if kind == "view_submission":
         view = payload.get("view") or {}
+        if view.get("callback_id") == "lang_select":
+            meta = {}
+            try:
+                meta = json.loads(view.get("private_metadata") or "{}")
+            except Exception:
+                meta = {}
+            code = ""
+            try:
+                code = (
+                    view.get("state", {})
+                    .get("values", {})
+                    .get("lang", {})
+                    .get("code", {})
+                    .get("selected_option", {})
+                    .get("value")
+                    or ""
+                )
+            except Exception:
+                code = ""
+            user = (payload.get("user") or {}).get("id") or ""
+            if code in SUPPORTED_LANGS:
+                set_pref(user, code)
+                _lang_cache.pop(user, None)
+                await _post(
+                    meta.get("channel") or "",
+                    _text(code, "langSet", code=code.upper()),
+                    meta.get("ts") or None,
+                )
+            return
         if view.get("callback_id") != "fb_comment":
             return
         try:
@@ -1152,6 +1359,8 @@ async def start() -> None:
         return
     info = await _api("auth.test")
     _bot_user_id = info.get("user_id") or ""
+    global _workspace_url
+    _workspace_url = (info.get("url") or "https://slack.com/").rstrip("/") + "/"
     print(f"[slack] avvio per {info.get('user')} ({info.get('team')})", flush=True)
     _task = asyncio.create_task(_run_forever())
 
