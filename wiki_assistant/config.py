@@ -102,6 +102,8 @@ WEBHOOK_SECRET: str = _env("WEBHOOK_SECRET")
 # Se mancano, l'integrazione Slack resta spenta.
 SLACK_BOT_TOKEN: str = _env("SLACK_BOT_TOKEN")
 SLACK_APP_TOKEN: str = _env("SLACK_APP_TOKEN")
+# Firma delle richieste HTTP di Slack (Events API).
+SLACK_SIGNING_SECRET: str = _env("SLACK_SIGNING_SECRET")
 
 # ---------------------------------------------------------------------------
 # Pannello admin (feedback / note di rilascio)

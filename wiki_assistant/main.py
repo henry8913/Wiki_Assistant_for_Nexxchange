@@ -1,7 +1,9 @@
+import asyncio
 import base64
 from contextlib import asynccontextmanager
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import threading
@@ -293,6 +295,34 @@ if static_dir.exists():
         if request.method == "HEAD":
             return HTMLResponse("", headers=headers)
         return HTMLResponse(html, headers=headers)
+
+    @app.post("/slack/events")
+    async def slack_events(request: Request):
+        """Events API di Slack (verifica firma + challenge)."""
+        from fastapi.responses import JSONResponse
+
+        from wiki_assistant.slack_bot import handle_payload, verify_request
+
+        body = await request.body()
+        if not verify_request(
+            body,
+            request.headers.get("x-slack-request-timestamp", ""),
+            request.headers.get("x-slack-signature", ""),
+        ):
+            return JSONResponse({"ok": False, "error": "firma non valida"}, status_code=401)
+
+        try:
+            payload = json.loads(body or b"{}")
+        except Exception:
+            return JSONResponse({"ok": False}, status_code=400)
+
+        if payload.get("type") == "url_verification":
+            return JSONResponse({"challenge": payload.get("challenge", "")})
+
+        if payload.get("type") == "event_callback":
+            asyncio.create_task(handle_payload(payload))
+
+        return JSONResponse({"ok": True})
 
     @app.post("/hooks/confluence")
     async def confluence_webhook(request: Request):

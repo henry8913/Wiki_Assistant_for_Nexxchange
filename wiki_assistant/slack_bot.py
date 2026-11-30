@@ -10,6 +10,8 @@ Variabili d'ambiente:
 """
 
 import asyncio
+import hashlib
+import hmac
 import json
 import re
 import time
@@ -25,6 +27,7 @@ from wiki_assistant.config import (
     PUBLIC_BASE_URL,
     SLACK_APP_TOKEN,
     SLACK_BOT_TOKEN,
+    SLACK_SIGNING_SECRET,
 )
 
 API = "https://slack.com/api"
@@ -46,30 +49,40 @@ TEXTS = {
         "langUsage": "Lingua attuale: *{current}*. Uso: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Note di rilascio*",
         "noNews": "Nessuna novità recente.",
+        "newChat": "🆕 Nuova conversazione avviata. Scrivi la tua domanda.",
+        "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
     },
     "en": {
         "langSet": "✅ Language set: *{code}*",
         "langUsage": "Current language: *{current}*. Usage: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Release notes*",
         "noNews": "No recent updates.",
+        "newChat": "🆕 New conversation started. Ask your question.",
+        "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
     },
     "fr": {
         "langSet": "✅ Langue définie : *{code}*",
         "langUsage": "Langue actuelle : *{current}*. Utilisation : `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Notes de version*",
         "noNews": "Aucune nouveauté récente.",
+        "newChat": "🆕 Nouvelle conversation démarrée. Posez votre question.",
+        "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
     },
     "de": {
         "langSet": "✅ Sprache gesetzt: *{code}*",
         "langUsage": "Aktuelle Sprache: *{current}*. Verwendung: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Versionshinweise*",
         "noNews": "Keine neuen Änderungen.",
+        "newChat": "🆕 Neue Unterhaltung gestartet. Stelle deine Frage.",
+        "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
     },
     "nl": {
         "langSet": "✅ Taal ingesteld: *{code}*",
         "langUsage": "Huidige taal: *{current}*. Gebruik: `/wiki-lingua it|en|fr|de|nl`",
         "newsTitle": "📣 *Releaseopmerkingen*",
         "noNews": "Geen recente wijzigingen.",
+        "newChat": "🆕 Nieuw gesprek gestart. Stel je vraag.",
+        "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
     },
 }
 
@@ -96,8 +109,11 @@ def _ensure_prefs() -> None:
                 text(
                     f"CREATE TABLE IF NOT EXISTS {name} ("
                     f"user_id VARCHAR(32) PRIMARY KEY, lang VARCHAR(8), "
-                    f"updated_at DOUBLE PRECISION)"
+                    f"updated_at DOUBLE PRECISION, gen INTEGER DEFAULT 0)"
                 )
+            )
+            conn.execute(
+                text(f"ALTER TABLE {name} ADD COLUMN IF NOT EXISTS gen INTEGER DEFAULT 0")
             )
             conn.commit()
         _prefs_ready = True
@@ -121,6 +137,53 @@ def get_pref(user_id: str) -> str:
             return (row[0] or "") if row else ""
     except Exception:
         return ""
+    finally:
+        engine.dispose()
+
+
+def get_gen(user_id: str) -> int:
+    if not user_id:
+        return 0
+    _ensure_prefs()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _prefs_table(conn)
+            row = conn.execute(
+                text(f"SELECT gen FROM {name} WHERE user_id = :u"), {"u": user_id}
+            ).fetchone()
+            return int(row[0] or 0) if row else 0
+    except Exception:
+        return 0
+    finally:
+        engine.dispose()
+
+
+def bump_gen(user_id: str) -> int:
+    if not user_id:
+        return 0
+    _ensure_prefs()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _prefs_table(conn)
+            conn.execute(
+                text(
+                    f"INSERT INTO {name} (user_id, lang, updated_at, gen) "
+                    f"VALUES (:u, '', :t, 1) "
+                    f"ON CONFLICT (user_id) DO UPDATE SET "
+                    f"gen = COALESCE({name}.gen, 0) + 1, updated_at = :t"
+                ),
+                {"u": user_id, "t": time.time()},
+            )
+            conn.commit()
+            row = conn.execute(
+                text(f"SELECT gen FROM {name} WHERE user_id = :u"), {"u": user_id}
+            ).fetchone()
+            return int(row[0] or 0) if row else 0
+    except Exception as exc:
+        print(f"[slack] nuova conversazione: {exc}", flush=True)
+        return 0
     finally:
         engine.dispose()
 
@@ -358,7 +421,7 @@ async def _handle(event: dict) -> None:
     elif kind == "message" and event.get("channel_type") == "im":
         text = (event.get("text") or "").strip()
         thread = event.get("thread_ts")
-        session = f"slack:im:{user}"
+        session = f"slack:im:{user}:{get_gen(user)}"
     else:
         return
 
@@ -393,6 +456,14 @@ async def _handle_slash(payload: dict) -> None:
             await _post(channel, _text(lang, "langUsage", current=current))
         return
 
+    if command.endswith("nuova") or command.endswith("new"):
+        if payload.get("channel_name") == "directmessage":
+            bump_gen(user)
+            await _post(channel, _text(lang, "newChat"))
+        else:
+            await _post(channel, _text(lang, "newChatChannel"))
+        return
+
     if command.endswith("novita") or command.endswith("news"):
         lines = [_text(lang, "newsTitle")]
         shown = 0
@@ -412,6 +483,36 @@ async def _handle_slash(payload: dict) -> None:
             await _post(channel, _text(lang, "noNews"))
             return
         await _post(channel, "\n".join(lines)[:3900])
+
+
+def verify_request(body: bytes, timestamp: str, signature: str) -> bool:
+    """Verifica la firma delle richieste HTTP di Slack."""
+    if not SLACK_SIGNING_SECRET or not timestamp or not signature:
+        return False
+    try:
+        if abs(time.time() - int(timestamp)) > 300:
+            return False
+    except (TypeError, ValueError):
+        return False
+    base = b"v0:" + timestamp.encode() + b":" + body
+    expected = "v0=" + hmac.new(
+        SLACK_SIGNING_SECRET.encode(), base, hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+async def handle_payload(payload: dict) -> None:
+    """Gestisce un event_callback (via Socket Mode o via HTTP)."""
+    if payload.get("type") != "event_callback":
+        return
+    event_id = payload.get("event_id") or ""
+    if event_id:
+        if event_id in _seen:
+            return
+        _seen.add(event_id)
+        if len(_seen) > 500:
+            _seen.clear()
+    await _safe_handle(payload.get("event") or {})
 
 
 async def _safe_slash(payload: dict) -> None:
@@ -469,18 +570,7 @@ async def _connect_once() -> None:
                 continue
 
             payload = message.get("payload") or {}
-            if payload.get("type") != "event_callback":
-                continue
-
-            event_id = payload.get("event_id") or ""
-            if event_id:
-                if event_id in _seen:
-                    continue
-                _seen.add(event_id)
-                if len(_seen) > 500:
-                    _seen.clear()
-
-            asyncio.create_task(_safe_handle(payload.get("event") or {}))
+            asyncio.create_task(handle_payload(payload))
 
 
 async def _run_forever() -> None:
