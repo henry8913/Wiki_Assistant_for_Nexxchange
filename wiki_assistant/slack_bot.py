@@ -1129,9 +1129,9 @@ async def _open_comment_modal(trigger_id: str, channel: str, message_ts: str, la
 async def _open_lang_modal(trigger_id: str, channel: str, message_ts: str, user: str, lang: str, action_id: str) -> None:
     if action_id != "lang_open":
         return
-    current = get_pref(user) or (lang or "en")
+    current = get_pref(user) or "auto"
     options = [
-        {"text": {"type": "plain_text", "text": "Auto"}, "value": ""},
+        {"text": {"type": "plain_text", "text": "Auto"}, "value": "auto"},
         *[
             {"text": {"type": "plain_text", "text": code.upper()}, "value": code}
             for code in SUPPORTED_LANGS
@@ -1233,6 +1233,8 @@ async def _handle_interaction(payload: dict) -> None:
             except Exception:
                 code = ""
             user = (payload.get("user") or {}).get("id") or ""
+            if code == "auto":
+                code = ""
             if code in SUPPORTED_LANGS or code == "":
                 set_pref(user, code)
                 _lang_cache.pop(user, None)
