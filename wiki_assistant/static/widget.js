@@ -144,8 +144,9 @@
     try { stored = localStorage.getItem('ws_lang') || ''; } catch (e) {}
     if (stored === 'auto') return 'auto';
     if (I18N[stored]) return stored;
-    var nav = (navigator.language || 'it').toLowerCase().slice(0, 2);
-    return I18N[nav] ? nav : 'it';
+    // Default: Auto (interfaccia nella lingua del browser, risposte nella
+    // lingua della domanda). L'utente puo' forzare una lingua dal menu.
+    return 'auto';
   }
 
   var Lang = detectLang();
