@@ -734,8 +734,15 @@ async def answer_and_post(
     last_ts = ""
     for index, message in enumerate(messages):
         if index == 0 and ts:
-            await _update(channel, ts, message["text"], message["blocks"])
-            last_ts = ts
+            result = await _update(channel, ts, message["text"], message["blocks"])
+            if result.get("ok"):
+                last_ts = ts
+            else:
+                # Se l'aggiornamento fallisce, il placeholder resterebbe
+                # "Cerco nel wiki...": pubblico la risposta e lo cancello.
+                posted = await _post(channel, message["text"], thread_ts, message["blocks"])
+                last_ts = posted.get("ts") or ""
+                await _api("chat.delete", channel=channel, ts=ts)
         else:
             posted = await _post(channel, message["text"], thread_ts, message["blocks"])
             last_ts = posted.get("ts") or last_ts
