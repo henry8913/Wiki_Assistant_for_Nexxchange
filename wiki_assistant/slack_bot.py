@@ -12,12 +12,20 @@ Variabili d'ambiente:
 import asyncio
 import json
 import re
+import time
 
 import httpx
 import websockets
+from sqlalchemy import create_engine, text
 
 from wiki_assistant.agent import get_agent
-from wiki_assistant.config import SLACK_APP_TOKEN, SLACK_BOT_TOKEN
+from wiki_assistant.changelog import recent_releases
+from wiki_assistant.config import (
+    DATABASE_URL,
+    PUBLIC_BASE_URL,
+    SLACK_APP_TOKEN,
+    SLACK_BOT_TOKEN,
+)
 
 API = "https://slack.com/api"
 SUPPORTED_LANGS = ("it", "en", "fr", "de", "nl")
@@ -29,7 +37,118 @@ _bot_user_id = ""
 _seen: set[str] = set()
 _lang_cache: dict[str, str] = {}
 
-_IMG_RE = re.compile(r"!\[([^\]]*)\]\((https?://[^)\s]+)\)")
+_prefs_ready = False
+
+# Testi brevi per i comandi, nella lingua dell'utente.
+TEXTS = {
+    "it": {
+        "langSet": "✅ Lingua impostata: *{code}*",
+        "langUsage": "Lingua attuale: *{current}*. Uso: `/wiki-lingua it|en|fr|de|nl`",
+        "newsTitle": "📣 *Note di rilascio*",
+        "noNews": "Nessuna novità recente.",
+    },
+    "en": {
+        "langSet": "✅ Language set: *{code}*",
+        "langUsage": "Current language: *{current}*. Usage: `/wiki-lingua it|en|fr|de|nl`",
+        "newsTitle": "📣 *Release notes*",
+        "noNews": "No recent updates.",
+    },
+    "fr": {
+        "langSet": "✅ Langue définie : *{code}*",
+        "langUsage": "Langue actuelle : *{current}*. Utilisation : `/wiki-lingua it|en|fr|de|nl`",
+        "newsTitle": "📣 *Notes de version*",
+        "noNews": "Aucune nouveauté récente.",
+    },
+    "de": {
+        "langSet": "✅ Sprache gesetzt: *{code}*",
+        "langUsage": "Aktuelle Sprache: *{current}*. Verwendung: `/wiki-lingua it|en|fr|de|nl`",
+        "newsTitle": "📣 *Versionshinweise*",
+        "noNews": "Keine neuen Änderungen.",
+    },
+    "nl": {
+        "langSet": "✅ Taal ingesteld: *{code}*",
+        "langUsage": "Huidige taal: *{current}*. Gebruik: `/wiki-lingua it|en|fr|de|nl`",
+        "newsTitle": "📣 *Releaseopmerkingen*",
+        "noNews": "Geen recente wijzigingen.",
+    },
+}
+
+
+def _prefs_table(conn) -> str:
+    schema = conn.execute(
+        text(
+            "SELECT table_schema FROM information_schema.tables "
+            "WHERE table_name = 'wiki_feedback' LIMIT 1"
+        )
+    ).scalar() or "public"
+    return f'"{schema}"."wiki_slack_users"'
+
+
+def _ensure_prefs() -> None:
+    global _prefs_ready
+    if _prefs_ready:
+        return
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _prefs_table(conn)
+            conn.execute(
+                text(
+                    f"CREATE TABLE IF NOT EXISTS {name} ("
+                    f"user_id VARCHAR(32) PRIMARY KEY, lang VARCHAR(8), "
+                    f"updated_at DOUBLE PRECISION)"
+                )
+            )
+            conn.commit()
+        _prefs_ready = True
+    except Exception as exc:
+        print(f"[slack] preferenze: {exc}", flush=True)
+    finally:
+        engine.dispose()
+
+
+def get_pref(user_id: str) -> str:
+    if not user_id:
+        return ""
+    _ensure_prefs()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _prefs_table(conn)
+            row = conn.execute(
+                text(f"SELECT lang FROM {name} WHERE user_id = :u"), {"u": user_id}
+            ).fetchone()
+            return (row[0] or "") if row else ""
+    except Exception:
+        return ""
+    finally:
+        engine.dispose()
+
+
+def set_pref(user_id: str, lang: str) -> None:
+    if not user_id:
+        return
+    _ensure_prefs()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _prefs_table(conn)
+            conn.execute(
+                text(
+                    f"INSERT INTO {name} (user_id, lang, updated_at) "
+                    f"VALUES (:u, :l, :t) "
+                    f"ON CONFLICT (user_id) DO UPDATE SET lang = :l, updated_at = :t"
+                ),
+                {"u": user_id, "l": lang, "t": time.time()},
+            )
+            conn.commit()
+    except Exception as exc:
+        print(f"[slack] salvataggio lingua: {exc}", flush=True)
+    finally:
+        engine.dispose()
+
+
+_IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
 _LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 _MENTION_RE = re.compile(r"<@[^>]+>")
 
@@ -80,6 +199,10 @@ async def _user_lang(user_id: str) -> str:
         return ""
     if user_id in _lang_cache:
         return _lang_cache[user_id]
+    pref = get_pref(user_id)
+    if pref in SUPPORTED_LANGS:
+        _lang_cache[user_id] = pref
+        return pref
     data = await _api("users.info", user=user_id)
     locale = ((data.get("user") or {}).get("locale") or "")[:2].lower()
     lang = locale if locale in SUPPORTED_LANGS else ""
@@ -90,15 +213,31 @@ async def _user_lang(user_id: str) -> str:
 # ---------------------------------------------------------------------------
 # Formattazione: markdown -> Slack mrkdwn
 # ---------------------------------------------------------------------------
+def absolute_url(url: str) -> str:
+    """Il modello a volte scrive /wiki-images/... : Slack vuole l'URL completo."""
+    url = (url or "").replace("&amp;", "&").strip()
+    if url.startswith("http://") or url.startswith("https://"):
+        return url
+    if url.startswith("//"):
+        host = url[2:].split("/")[0]
+        if "." in host:  # //host/path -> protocollo relativo
+            return "https:" + url
+        return PUBLIC_BASE_URL.rstrip("/") + "/" + url.lstrip("/")
+    if url.startswith("/"):
+        return PUBLIC_BASE_URL.rstrip("/") + url
+    return ""
+
+
 def format_for_slack(markdown: str) -> tuple[str, list[dict]]:
     text = markdown or ""
     images: list[dict] = []
 
     def grab(match):
-        if len(images) < MAX_IMAGES:
+        url = absolute_url(match.group(2))
+        if url and len(images) < MAX_IMAGES:
             images.append(
                 {
-                    "url": match.group(2),
+                    "url": url,
                     "alt": (match.group(1) or "screenshot")[:1900],
                 }
             )
@@ -222,6 +361,58 @@ async def _handle(event: dict) -> None:
     await answer_and_post(text, channel, thread, session, lang)
 
 
+def _text(lang: str, key: str, **values) -> str:
+    bundle = TEXTS.get(lang or "en") or TEXTS["en"]
+    return bundle[key].format(**values)
+
+
+async def _handle_slash(payload: dict) -> None:
+    """Comandi nativi: /wiki-novita e /wiki-lingua."""
+    command = (payload.get("command") or "").split("@")[0].strip().lower()
+    arg = (payload.get("text") or "").strip().lower()
+    user = payload.get("user_id") or ""
+    channel = payload.get("channel_id") or ""
+    lang = await _user_lang(user)
+
+    if command.endswith("lingua"):
+        code = arg[:2]
+        if code in SUPPORTED_LANGS:
+            set_pref(user, code)
+            _lang_cache.pop(user, None)
+            await _post(channel, _text(code, "langSet", code=code.upper()))
+        else:
+            current = (get_pref(user) or lang or "auto").upper()
+            await _post(channel, _text(lang, "langUsage", current=current))
+        return
+
+    if command.endswith("novita") or command.endswith("news"):
+        lines = [_text(lang, "newsTitle")]
+        shown = 0
+        for release in recent_releases(3):
+            items = (
+                list(release.get("added") or [])
+                + list(release.get("updated") or [])
+                + list(release.get("removed") or [])
+            )
+            if not items:
+                continue
+            shown += 1
+            lines.append(f"*{release.get('date', '')}*")
+            for item in items[:8]:
+                lines.append(f"• [{item.get('space', '')}] {item.get('title', '')}")
+        if not shown:
+            await _post(channel, _text(lang, "noNews"))
+            return
+        await _post(channel, "\n".join(lines)[:3900])
+
+
+async def _safe_slash(payload: dict) -> None:
+    try:
+        await _handle_slash(payload)
+    except Exception as exc:
+        print(f"[slack] comando: {exc}", flush=True)
+
+
 async def _safe_handle(event: dict) -> None:
     try:
         await _handle(event)
@@ -261,6 +452,10 @@ async def _connect_once() -> None:
             if envelope:
                 # Slack vuole l'ack entro 3 secondi: rispondo subito, poi elaboro.
                 await ws.send(json.dumps({"envelope_id": envelope}))
+
+            if kind == "slash_commands":
+                asyncio.create_task(_safe_slash(message.get("payload") or {}))
+                continue
 
             if kind != "events_api":
                 continue
