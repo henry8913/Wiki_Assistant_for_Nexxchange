@@ -369,6 +369,42 @@ def absolute_url(url: str) -> str:
     return ""
 
 
+def clean_text(markdown: str) -> str:
+    """Markdown -> mrkdwn di Slack (senza immagini)."""
+    text = markdown or ""
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*$", "", text)
+    text = re.sub(r"!\[[^\]]*$", "", text)
+    text = _LINK_RE.sub(lambda m: f"<{m.group(2)}|{m.group(1)}>", text)
+    text = re.sub(r"\*\*([^*\n]+)\*\*", r"*\1*", text)
+    text = re.sub(r"(?m)^#{1,6}\s*(.+)$", r"*\1*", text)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return text
+
+
+def parse_segments(markdown: str) -> list[dict]:
+    """Risposta in segmenti ordinati: testo e immagini, come nel live."""
+    source = markdown or ""
+    segments: list[dict] = []
+    last = 0
+    images = 0
+    for match in _IMG_RE.finditer(source):
+        before = clean_text(source[last:match.start()])
+        if before:
+            segments.append({"type": "text", "text": before})
+        url = absolute_url(match.group(2))
+        if url and images < MAX_IMAGES:
+            images += 1
+            segments.append(
+                {"type": "image", "url": url, "alt": clean_alt(match.group(1))}
+            )
+        last = match.end()
+    tail = clean_text(source[last:])
+    if tail:
+        segments.append({"type": "text", "text": tail})
+    return segments
+
+
 def format_for_slack(markdown: str) -> tuple[str, list[dict]]:
     text = markdown or ""
     images: list[dict] = []
@@ -385,15 +421,7 @@ def format_for_slack(markdown: str) -> tuple[str, list[dict]]:
         return ""
 
     text = _IMG_RE.sub(grab, text)
-    # residui (es. markdown spezzato dal modello): non devono mai arrivare all'utente
-    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
-    text = re.sub(r"!\[[^\]]*\]\([^)]*$", "", text)
-    text = re.sub(r"!\[[^\]]*$", "", text)
-    text = _LINK_RE.sub(lambda m: f"<{m.group(2)}|{m.group(1)}>", text)
-    text = re.sub(r"\*\*([^*\n]+)\*\*", r"*\1*", text)
-    text = re.sub(r"(?m)^#{1,6}\s*(.+)$", r"*\1*", text)
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    return text, images
+    return clean_text(text), images
 
 
 def split_text(text: str, limit: int = MAX_PART) -> list[str]:
@@ -449,6 +477,44 @@ def images_from_references(references) -> list[dict]:
     return found[:MAX_IMAGES]
 
 
+def section_blocks(text: str, limit: int = 2900) -> list[dict]:
+    blocks = []
+    for chunk in split_text(text, limit):
+        if chunk.strip():
+            blocks.append(
+                {"type": "section", "text": {"type": "mrkdwn", "text": chunk}}
+            )
+    return blocks
+
+
+def interleaved_messages(segments: list[dict]) -> list[dict]:
+    """Messaggi Block Kit con immagini nel punto esatto della risposta."""
+    messages: list[dict] = []
+    blocks: list[dict] = []
+    text_parts: list[str] = []
+
+    for segment in segments:
+        if segment["type"] == "image":
+            blocks.append(
+                {
+                    "type": "image",
+                    "image_url": segment["url"],
+                    "alt_text": clean_alt(segment.get("alt") or ""),
+                }
+            )
+        else:
+            for block in section_blocks(segment["text"]):
+                blocks.append(block)
+                text_parts.append(block["text"]["text"])
+        if len(blocks) >= 45:
+            messages.append({"blocks": blocks, "text": "\n\n".join(text_parts)[:3500]})
+            blocks, text_parts = [], []
+
+    if blocks:
+        messages.append({"blocks": blocks, "text": "\n\n".join(text_parts)[:3500]})
+    return messages
+
+
 def image_blocks(images: list[dict]) -> list[dict] | None:
     if not images:
         return None
@@ -491,26 +557,32 @@ async def answer_and_post(
     if not content:
         content = "Non ho trovato una risposta utile nel wiki."
 
-    text, images = format_for_slack(content)
-    if not images:
-        images = images_from_references(getattr(run, "references", None))
-    parts = split_text(text)
-    blocks = image_blocks(images)
+    segments = parse_segments(content)
 
-    # Il testo va SEMPRE senza blocchi: se passiamo dei blocks Slack mostra
-    # quelli e nasconde il testo (era il bug "solo immagini").
-    if ts:
-        await _update(channel, ts, parts[0])
+    # Se il modello non ha messo immagini, uso quelle delle pagine recuperate
+    # (finiscono in fondo, non c'e' un punto migliore dove metterle).
+    if not any(seg["type"] == "image" for seg in segments):
+        for image in images_from_references(getattr(run, "references", None)):
+            segments.append({"type": "image", "url": image["url"], "alt": image["alt"]})
+
+    has_images = any(seg["type"] == "image" for seg in segments)
+
+    if has_images:
+        # Blocchi in ordine: testo, immagine, testo... come nella chat web.
+        messages = interleaved_messages(segments)
+        for index, message in enumerate(messages):
+            if index == 0 and ts:
+                await _update(channel, ts, message["text"], message["blocks"])
+            else:
+                await _post(channel, message["text"], thread_ts, message["blocks"])
     else:
-        await _post(channel, parts[0], thread_ts)
-
-    # Nei canali si continua nel thread; in DM i pezzi restano messaggi normali.
-    for part in parts[1:]:
-        await _post(channel, part, thread_ts)
-
-    # Le immagini in un messaggio a parte, così il testo resta leggibile.
-    if blocks:
-        await _post(channel, _text(lang, "images"), thread_ts, blocks)
+        parts = split_text(clean_text(content))
+        if ts:
+            await _update(channel, ts, parts[0])
+        else:
+            await _post(channel, parts[0], thread_ts)
+        for part in parts[1:]:
+            await _post(channel, part, thread_ts)
 
 
 # ---------------------------------------------------------------------------
