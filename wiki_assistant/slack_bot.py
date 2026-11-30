@@ -382,6 +382,15 @@ def clean_text(markdown: str) -> str:
     return text
 
 
+def plain_markdown(markdown: str) -> str:
+    """Markdown senza immagini, pronto per un blocco markdown di Slack."""
+    text = markdown or ""
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*$", "", text)
+    text = re.sub(r"!\[[^\]]*$", "", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
 def parse_segments(markdown: str) -> list[dict]:
     """Risposta in segmenti ordinati: testo e immagini, come nel live."""
     source = markdown or ""
@@ -389,7 +398,7 @@ def parse_segments(markdown: str) -> list[dict]:
     last = 0
     images = 0
     for match in _IMG_RE.finditer(source):
-        before = clean_text(source[last:match.start()])
+        before = plain_markdown(source[last:match.start()])
         if before:
             segments.append({"type": "text", "text": before})
         url = absolute_url(match.group(2))
@@ -399,7 +408,7 @@ def parse_segments(markdown: str) -> list[dict]:
                 {"type": "image", "url": url, "alt": clean_alt(match.group(1))}
             )
         last = match.end()
-    tail = clean_text(source[last:])
+    tail = plain_markdown(source[last:])
     if tail:
         segments.append({"type": "text", "text": tail})
     return segments
@@ -477,13 +486,12 @@ def images_from_references(references) -> list[dict]:
     return found[:MAX_IMAGES]
 
 
-def section_blocks(text: str, limit: int = 350) -> list[dict]:
+def section_blocks(text: str, limit: int = 11000) -> list[dict]:
+    """Blocchi markdown: Slack li mostra interi (le section troncano)."""
     blocks = []
     for chunk in split_text(text, limit):
         if chunk.strip():
-            blocks.append(
-                {"type": "section", "text": {"type": "mrkdwn", "text": chunk}}
-            )
+            blocks.append({"type": "markdown", "text": chunk})
     return blocks
 
 
@@ -505,7 +513,7 @@ def interleaved_messages(segments: list[dict]) -> list[dict]:
         else:
             for block in section_blocks(segment["text"]):
                 blocks.append(block)
-                text_parts.append(block["text"]["text"])
+                text_parts.append(block["text"])
         if len(blocks) >= 45:
             messages.append({"blocks": blocks, "text": "\n\n".join(text_parts)[:3500]})
             blocks, text_parts = [], []
