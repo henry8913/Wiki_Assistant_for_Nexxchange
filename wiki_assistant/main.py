@@ -558,6 +558,7 @@ if static_dir.exists():
             return RedirectResponse(url="/admin/login", status_code=303)
 
         ui = _admin_lang(request)
+        auto_lang = (request.cookies.get("wa_admin_lang") or "").lower()[:5] in ("", "auto")
         db_error = False
         club_options: list[dict] = []
         resolver_options: list[str] = []
@@ -582,6 +583,7 @@ if static_dir.exists():
                 club_options=club_options,
                 resolver_options=resolver_options,
                 data=data,
+                auto_lang=auto_lang,
                 db_error=db_error,
                 asset_version=ASSET_VERSION,
             ),

@@ -15,7 +15,7 @@
   // ---------------------------------------------------------------------
   // Lingua: default dal browser, modificabile dall'utente e memorizzata.
   // ---------------------------------------------------------------------
-  var LANGS = ['it', 'en', 'fr', 'de', 'nl'];
+  var LANGS = ['auto', 'it', 'en', 'fr', 'de', 'nl'];
   var I18N = {
     it: {
       welcome: 'Ciao! Sono Wiki Assistant di GolfSuite. Come posso aiutarti oggi?',
@@ -142,6 +142,7 @@
   function detectLang() {
     var stored = '';
     try { stored = localStorage.getItem('ws_lang') || ''; } catch (e) {}
+    if (stored === 'auto') return 'auto';
     if (I18N[stored]) return stored;
     var nav = (navigator.language || 'it').toLowerCase().slice(0, 2);
     return I18N[nav] ? nav : 'it';
@@ -149,8 +150,16 @@
 
   var Lang = detectLang();
 
+  // "Auto": l'interfaccia segue il browser, le risposte seguono la lingua
+  // della domanda (nessuna lingua forzata all'agente).
+  function uiLang() {
+    if (Lang !== 'auto') return Lang;
+    var nav = (navigator.language || 'en').toLowerCase().slice(0, 2);
+    return I18N[nav] ? nav : 'en';
+  }
+
   function T(key) {
-    return (I18N[Lang] || I18N.it)[key];
+    return (I18N[uiLang()] || I18N.en)[key];
   }
 
   function welcomeHtml() {
@@ -158,7 +167,7 @@
   }
 
   function applyLang(code) {
-    Lang = I18N[code] ? code : 'it';
+    Lang = (code === 'auto' || I18N[code]) ? code : 'it';
     safeSet('ws_lang', Lang);
 
     var inp = document.getElementById('ws-inp-field');
@@ -458,7 +467,7 @@
       var xhr = new XMLHttpRequest();
       xhr.open('POST', BASE_URL + '/agents/' + AGENT_ID + '/runs', true);
       xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-      xhr.setRequestHeader('x-user-language', Lang);
+      if (Lang !== 'auto') xhr.setRequestHeader('x-user-language', Lang);
 
       var acc = '';          // testo dell'assistente accumulato dai delta
       var seen = 0;          // caratteri già letti da xhr.responseText
@@ -847,7 +856,7 @@
           body: JSON.stringify({
             rating: rating,
             session_id: sessionId || '',
-            language: Lang,
+            language: uiLang(),
             question: question || '',
             answer: answer || '',
             comment: comment || '',
