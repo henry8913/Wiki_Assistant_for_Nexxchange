@@ -485,6 +485,11 @@ async def _user_lang(user_id: str) -> str:
 def absolute_url(url: str) -> str:
     """Il modello a volte scrive /wiki-images/... : Slack vuole l'URL completo."""
     url = (url or "").replace("&amp;", "&").strip().rstrip(".,;:*")
+    # Il modello a volte antepone l'host di Confluence: l'immagine va servita
+    # sempre dal nostro dominio, altrimenti Slack rifiuta il blocco.
+    if "/wiki-images/" in url:
+        path = url[url.index("/wiki-images/"):]
+        return PUBLIC_BASE_URL.rstrip("/") + path
     if url.startswith("http://") or url.startswith("https://"):
         return url
     if url.startswith("//"):
