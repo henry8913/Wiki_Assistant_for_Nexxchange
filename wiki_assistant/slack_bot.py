@@ -50,6 +50,9 @@ TEXTS = {
         "newsTitle": "📣 *Note di rilascio*",
         "noNews": "Nessuna novità recente.",
         "images": "🖼️ Screenshot dal wiki",
+        "fbUp": "👍 Utile",
+        "fbDown": "👎 Non utile",
+        "fbThanks": "✅ Grazie per il feedback!",
         "newChat": "🆕 *Nuova conversazione* — scrivi la tua domanda rispondendo in questo thread. Le altre conversazioni restano separate.",
         "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
         "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio\n\n📂 Codice: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -61,6 +64,9 @@ TEXTS = {
         "newsTitle": "📣 *Release notes*",
         "noNews": "No recent updates.",
         "images": "🖼️ Screenshots from the wiki",
+        "fbUp": "👍 Useful",
+        "fbDown": "👎 Not useful",
+        "fbThanks": "✅ Thanks for the feedback!",
         "newChat": "🆕 *New conversation* — ask your question by replying in this thread. Other conversations stay separate.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
         "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -72,6 +78,9 @@ TEXTS = {
         "newsTitle": "📣 *Notes de version*",
         "noNews": "Aucune nouveauté récente.",
         "images": "🖼️ Captures d'écran du wiki",
+        "fbUp": "👍 Utile",
+        "fbDown": "👎 Pas utile",
+        "fbThanks": "✅ Merci pour votre retour !",
         "newChat": "🆕 *Nouvelle conversation* — posez votre question en répondant dans ce fil. Les autres conversations restent séparées.",
         "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
         "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message\n\n📂 Code : <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -83,6 +92,9 @@ TEXTS = {
         "newsTitle": "📣 *Versionshinweise*",
         "noNews": "Keine neuen Änderungen.",
         "images": "🖼️ Screenshots aus dem Wiki",
+        "fbUp": "👍 Hilfreich",
+        "fbDown": "👎 Nicht hilfreich",
+        "fbThanks": "✅ Danke für dein Feedback!",
         "newChat": "🆕 *Neue Unterhaltung* — stelle deine Frage als Antwort in diesem Thread. Die anderen Unterhaltungen bleiben getrennt.",
         "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
         "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -94,6 +106,9 @@ TEXTS = {
         "newsTitle": "📣 *Releaseopmerkingen*",
         "noNews": "Geen recente wijzigingen.",
         "images": "🖼️ Screenshots uit de wiki",
+        "fbUp": "👍 Nuttig",
+        "fbDown": "👎 Niet nuttig",
+        "fbThanks": "✅ Bedankt voor je feedback!",
         "newChat": "🆕 *Nieuw gesprek* — stel je vraag door in deze thread te antwoorden. Andere gesprekken blijven gescheiden.",
         "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
         "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
@@ -156,6 +171,119 @@ def get_pref(user_id: str) -> str:
             return (row[0] or "") if row else ""
     except Exception:
         return ""
+    finally:
+        engine.dispose()
+
+
+def _slack_table(conn, name: str) -> str:
+    schema = conn.execute(
+        text(
+            "SELECT table_schema FROM information_schema.tables "
+            "WHERE table_name = 'wiki_feedback' LIMIT 1"
+        )
+    ).scalar() or "public"
+    return f'"{schema}"."{name}"'
+
+
+_msgs_ready = False
+
+
+def _ensure_messages() -> None:
+    global _msgs_ready
+    if _msgs_ready:
+        return
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            messages = _slack_table(conn, "wiki_slack_messages")
+            votes = _slack_table(conn, "wiki_slack_votes")
+            conn.execute(
+                text(
+                    f"CREATE TABLE IF NOT EXISTS {messages} ("
+                    f"channel VARCHAR(32), ts VARCHAR(32), question TEXT, "
+                    f"answer TEXT, language VARCHAR(8), user_id VARCHAR(32), "
+                    f"created_at DOUBLE PRECISION, PRIMARY KEY (channel, ts))"
+                )
+            )
+            conn.execute(
+                text(
+                    f"CREATE TABLE IF NOT EXISTS {votes} ("
+                    f"channel VARCHAR(32), ts VARCHAR(32), user_id VARCHAR(32), "
+                    f"PRIMARY KEY (channel, ts, user_id))"
+                )
+            )
+            conn.commit()
+        _msgs_ready = True
+    except Exception as exc:
+        print(f"[slack] tabelle feedback: {exc}", flush=True)
+    finally:
+        engine.dispose()
+
+
+def record_message(channel: str, ts: str, question: str, answer: str, language: str, user_id: str) -> None:
+    if not (channel and ts):
+        return
+    _ensure_messages()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _slack_table(conn, "wiki_slack_messages")
+            conn.execute(
+                text(
+                    f"INSERT INTO {name} (channel, ts, question, answer, language, user_id, created_at) "
+                    f"VALUES (:c, :t, :q, :a, :l, :u, :ts) "
+                    f"ON CONFLICT (channel, ts) DO NOTHING"
+                ),
+                {"c": channel, "t": ts, "q": question[:4000], "a": answer[:8000], "l": language[:8], "u": user_id[:32], "ts": time.time()},
+            )
+            conn.commit()
+    except Exception as exc:
+        print(f"[slack] salvataggio messaggio: {exc}", flush=True)
+    finally:
+        engine.dispose()
+
+
+def find_message(channel: str, ts: str) -> dict | None:
+    _ensure_messages()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _slack_table(conn, "wiki_slack_messages")
+            row = conn.execute(
+                text(f"SELECT question, answer, language, user_id FROM {name} WHERE channel = :c AND ts = :t"),
+                {"c": channel, "t": ts},
+            ).fetchone()
+            if not row:
+                return None
+            return {"question": row[0], "answer": row[1], "language": row[2], "user_id": row[3]}
+    except Exception:
+        return None
+    finally:
+        engine.dispose()
+
+
+def register_vote(channel: str, ts: str, user_id: str) -> bool:
+    """True se e' il primo voto di questo utente su questo messaggio."""
+    _ensure_messages()
+    engine = create_engine(DATABASE_URL)
+    try:
+        with engine.connect() as conn:
+            name = _slack_table(conn, "wiki_slack_votes")
+            exists = conn.execute(
+                text(f"SELECT 1 FROM {name} WHERE channel = :c AND ts = :t AND user_id = :u"),
+                {"c": channel, "t": ts, "u": user_id},
+            ).fetchone()
+            if exists:
+                return False
+            conn.execute(
+                text(f"INSERT INTO {name} (channel, ts, user_id) VALUES (:c, :t, :u)"),
+                {"c": channel, "t": ts, "u": user_id},
+            )
+            conn.commit()
+            return True
+    except Exception as exc:
+        print(f"[slack] voto: {exc}", flush=True)
+        return False
     finally:
         engine.dispose()
 
@@ -545,6 +673,7 @@ async def answer_and_post(
     thread_ts: str | None,
     session_id: str,
     lang: str = "",
+    user_id: str = "",
 ) -> None:
     placeholder = await _post(channel, "🔎 Cerco nel wiki…", thread_ts)
     ts = placeholder.get("ts") or ""
@@ -573,24 +702,41 @@ async def answer_and_post(
         for image in images_from_references(getattr(run, "references", None)):
             segments.append({"type": "image", "url": image["url"], "alt": image["alt"]})
 
-    has_images = any(seg["type"] == "image" for seg in segments)
+    # Blocchi in ordine: testo, immagine, testo... come nella chat web.
+    messages = interleaved_messages(segments)
+    if messages:
+        messages[-1]["blocks"].append(
+            {
+                "type": "actions",
+                "block_id": "feedback",
+                "elements": [
+                    {
+                        "type": "button",
+                        "action_id": "fb_up",
+                        "text": {"type": "plain_text", "text": _text(lang, "fbUp")},
+                        "value": "up",
+                    },
+                    {
+                        "type": "button",
+                        "action_id": "fb_down",
+                        "text": {"type": "plain_text", "text": _text(lang, "fbDown")},
+                        "value": "down",
+                    },
+                ],
+            }
+        )
 
-    if has_images:
-        # Blocchi in ordine: testo, immagine, testo... come nella chat web.
-        messages = interleaved_messages(segments)
-        for index, message in enumerate(messages):
-            if index == 0 and ts:
-                await _update(channel, ts, message["text"], message["blocks"])
-            else:
-                await _post(channel, message["text"], thread_ts, message["blocks"])
-    else:
-        parts = split_text(clean_text(content))
-        if ts:
-            await _update(channel, ts, parts[0])
+    last_ts = ""
+    for index, message in enumerate(messages):
+        if index == 0 and ts:
+            await _update(channel, ts, message["text"], message["blocks"])
+            last_ts = ts
         else:
-            await _post(channel, parts[0], thread_ts)
-        for part in parts[1:]:
-            await _post(channel, part, thread_ts)
+            posted = await _post(channel, message["text"], thread_ts, message["blocks"])
+            last_ts = posted.get("ts") or last_ts
+
+    if last_ts:
+        record_message(channel, last_ts, question, content, lang, user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -630,7 +776,7 @@ async def _handle(event: dict) -> None:
         text = "Ciao! Fammi una domanda sul manuale GolfSuite."
 
     lang = await _user_lang(user)
-    await answer_and_post(text, channel, thread, session, lang)
+    await answer_and_post(text, channel, thread, session, lang, user)
 
 
 def _text(lang: str, key: str, **values) -> str:
@@ -722,6 +868,59 @@ async def handle_payload(payload: dict) -> None:
     await _safe_handle(payload.get("event") or {})
 
 
+async def _slack_user_name(user_id: str) -> str:
+    if not user_id:
+        return ""
+    data = await _get_api("users.info", user=user_id)
+    user = data.get("user") or {}
+    return (user.get("real_name") or user.get("name") or user_id)[:80]
+
+
+async def _handle_interaction(payload: dict) -> None:
+    """Click sui pulsanti 👍/👎 sotto una risposta."""
+    if payload.get("type") != "block_actions":
+        return
+    actions = payload.get("actions") or []
+    if not actions:
+        return
+    action = actions[0]
+    action_id = action.get("action_id")
+    if action_id not in ("fb_up", "fb_down"):
+        return
+
+    from wiki_assistant.feedback import add_feedback
+
+    user = (payload.get("user") or {}).get("id") or ""
+    channel = (payload.get("channel") or {}).get("id") or ""
+    message_ts = (payload.get("message") or {}).get("ts") or ""
+    row = find_message(channel, message_ts)
+    if not row:
+        return
+    if not register_vote(channel, message_ts, user):
+        return
+
+    lang = row.get("language") or ""
+    reporter = await _slack_user_name(user)
+    await asyncio.to_thread(
+        add_feedback,
+        rating="up" if action_id == "fb_up" else "down",
+        session_id="",
+        language=lang,
+        question=row.get("question") or "",
+        answer=row.get("answer") or "",
+        comment="",
+        reporter=reporter,
+    )
+    await _post(channel, _text(lang, "fbThanks"), message_ts)
+
+
+async def _safe_interaction(payload: dict) -> None:
+    try:
+        await _handle_interaction(payload)
+    except Exception as exc:
+        print(f"[slack] interazione: {exc}", flush=True)
+
+
 async def _safe_slash(payload: dict) -> None:
     try:
         await _handle_slash(payload)
@@ -768,6 +967,12 @@ async def _connect_once() -> None:
             if envelope:
                 # Slack vuole l'ack entro 3 secondi: rispondo subito, poi elaboro.
                 await ws.send(json.dumps({"envelope_id": envelope}))
+
+            if kind == "interactive":
+                payload = message.get("payload") or {}
+                if payload.get("type") == "block_actions":
+                    asyncio.create_task(_safe_interaction(payload))
+                continue
 
             if kind == "slash_commands":
                 asyncio.create_task(_safe_slash(message.get("payload") or {}))
