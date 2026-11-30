@@ -271,7 +271,9 @@ def set_pref(user_id: str, lang: str) -> None:
         engine.dispose()
 
 
-_IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+_IMG_RE = re.compile(
+    r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^\"']*[\"'])?\s*\)"
+)
 _LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 _MENTION_RE = re.compile(r"<@[^>]+>")
 
@@ -383,6 +385,10 @@ def format_for_slack(markdown: str) -> tuple[str, list[dict]]:
         return ""
 
     text = _IMG_RE.sub(grab, text)
+    # residui (es. markdown spezzato dal modello): non devono mai arrivare all'utente
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*$", "", text)
+    text = re.sub(r"!\[[^\]]*$", "", text)
     text = _LINK_RE.sub(lambda m: f"<{m.group(2)}|{m.group(1)}>", text)
     text = re.sub(r"\*\*([^*\n]+)\*\*", r"*\1*", text)
     text = re.sub(r"(?m)^#{1,6}\s*(.+)$", r"*\1*", text)
