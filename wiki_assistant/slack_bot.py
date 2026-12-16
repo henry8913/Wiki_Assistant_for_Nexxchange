@@ -87,6 +87,8 @@ TEXTS = {
         "fbDown": "👎 Not useful",
         "fbThanks": "✅ Thanks for the feedback!",
         "onlyChannel": "Hi! 👋 Answers are here: <#{channel}> — click the name and ask your question there.",
+        "dmIntro": "Hi! 👋 I answer in <#{channel}> — click the name and ask your question there.",
+        "dmHowTo": "To ask in the channel, mention *@Wiki Assistant* (type `@Wiki` and pick it from the list).",
         "dmDisabled": "Hi! 👋 Write to me in a channel, I'll answer there.",
         "fbTitle": "Feedback",
         "fbLabel": "What is missing or wrong?",
@@ -988,19 +990,17 @@ async def _handle(event: dict) -> None:
             now = time.time()
             if now - _guided_at.get(user, 0) > 3600:
                 _guided_at[user] = now
-                detected = detect_language(event.get("text") or "")
-                if detected:
-                    _last_lang[user] = detected
-                lang = detected or _last_lang.get(user) or "en"
-                text = (
-                    _text(lang, "onlyChannel", channel=SLACK_HOME_CHANNEL)
+                intro = (
+                    _text("en", "dmIntro", channel=SLACK_HOME_CHANNEL)
                     if SLACK_HOME_CHANNEL
-                    else _text(lang, "dmDisabled")
+                    else _text("en", "dmDisabled")
                 )
-                print(
-                    f"[slack] dm redirect lang={lang!r} detected={detected!r} "
-                    f"text={(event.get('text') or '')[:40]!r}",
-                    flush=True,
+                text = (
+                    intro
+                    + "\n\n"
+                    + _text("en", "dmHowTo")
+                    + "\n\n"
+                    + _text("en", "help")
                 )
                 await _post(channel, text)
             return
@@ -1081,21 +1081,6 @@ async def _handle_slash(payload: dict) -> None:
             except Exception:
                 pass
         return
-    if payload.get("channel_name") == "directmessage" and not SLACK_DM_ENABLED:
-        url = payload.get("response_url") or ""
-        if url:
-            try:
-                async with httpx.AsyncClient(timeout=10) as client:
-                    await client.post(
-                        url,
-                        json={
-                            "response_type": "ephemeral",
-                            "text": "Use the assistant in a channel, not in DM.",
-                        },
-                    )
-            except Exception:
-                pass
-        return
     lang = await _user_lang(user)
 
     name = command.lstrip("/")
@@ -1117,9 +1102,12 @@ async def _handle_slash(payload: dict) -> None:
 
     if name in ("wiki-new", "wiki-nuova"):
         if payload.get("channel_name") == "directmessage":
-            # Il messaggio stesso diventa il "contenitore" della conversazione:
-            # l'utente risponde nel thread e resta separata dalle altre.
-            await _post(channel, _text(lang, "newChat"))
+            intro = (
+                _text("en", "dmIntro", channel=SLACK_HOME_CHANNEL)
+                if SLACK_HOME_CHANNEL
+                else _text("en", "dmDisabled")
+            )
+            await _post(channel, intro + "\n\n" + _text("en", "dmHowTo"))
         else:
             await _post(channel, _text(lang, "newChatChannel"))
         return
