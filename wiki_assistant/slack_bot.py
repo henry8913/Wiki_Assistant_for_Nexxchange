@@ -44,6 +44,7 @@ _workspace_url = "https://slack.com/"
 _seen: set[str] = set()
 _lang_cache: dict[str, str] = {}
 _guided_at: dict[str, float] = {}
+_last_lang: dict[str, str] = {}
 
 _prefs_ready = False
 
@@ -58,8 +59,8 @@ TEXTS = {
         "fbUp": "👍 Utile",
         "fbDown": "👎 Non utile",
         "fbThanks": "✅ Grazie per il feedback!",
-        "onlyChannel": "Rispondo solo nel canale <#{channel}>. Scrivi la tua domanda lì.",
-        "dmDisabled": "Rispondo nei canali, non in privato. Scrivimi in un canale.",
+        "onlyChannel": "Ciao! 👋 Le risposte sono qui: <#{channel}> — clicca il nome e scrivi la tua domanda lì.",
+        "dmDisabled": "Ciao! 👋 Scrivimi in un canale, ti rispondo lì.",
         "fbTitle": "Feedback",
         "fbLabel": "Cosa manca o cosa non torna?",
         "fbSend": "Invia",
@@ -85,8 +86,8 @@ TEXTS = {
         "fbUp": "👍 Useful",
         "fbDown": "👎 Not useful",
         "fbThanks": "✅ Thanks for the feedback!",
-        "onlyChannel": "I only answer in <#{channel}>. Ask your question there.",
-        "dmDisabled": "I answer in channels, not in private. Write to me in a channel.",
+        "onlyChannel": "Hi! 👋 Answers are here: <#{channel}> — click the name and ask your question there.",
+        "dmDisabled": "Hi! 👋 Write to me in a channel, I'll answer there.",
         "fbTitle": "Feedback",
         "fbLabel": "What is missing or wrong?",
         "fbSend": "Send",
@@ -112,8 +113,8 @@ TEXTS = {
         "fbUp": "👍 Utile",
         "fbDown": "👎 Pas utile",
         "fbThanks": "✅ Merci pour votre retour !",
-        "onlyChannel": "Je réponds uniquement dans <#{channel}>. Posez votre question là-bas.",
-        "dmDisabled": "Je réponds dans les canaux, pas en privé. Écrivez-moi dans un canal.",
+        "onlyChannel": "Bonjour ! 👋 Les réponses sont ici : <#{channel}> — cliquez sur le nom et posez votre question là-bas.",
+        "dmDisabled": "Bonjour ! 👋 Écrivez-moi dans un canal, je réponds là-bas.",
         "fbTitle": "Retour",
         "fbLabel": "Que manque-t-il ou que ne va pas ?",
         "fbSend": "Envoyer",
@@ -139,8 +140,8 @@ TEXTS = {
         "fbUp": "👍 Hilfreich",
         "fbDown": "👎 Nicht hilfreich",
         "fbThanks": "✅ Danke für dein Feedback!",
-        "onlyChannel": "Ich antworte nur in <#{channel}>. Stelle deine Frage dort.",
-        "dmDisabled": "Ich antworte in Kanälen, nicht privat. Schreib mir in einem Kanal.",
+        "onlyChannel": "Hallo! 👋 Antworten gibt es hier: <#{channel}> — klick auf den Namen und stell deine Frage dort.",
+        "dmDisabled": "Hallo! 👋 Schreib mir in einem Kanal, ich antworte dort.",
         "fbTitle": "Feedback",
         "fbLabel": "Was fehlt oder stimmt nicht?",
         "fbSend": "Senden",
@@ -166,8 +167,8 @@ TEXTS = {
         "fbUp": "👍 Nuttig",
         "fbDown": "👎 Niet nuttig",
         "fbThanks": "✅ Bedankt voor je feedback!",
-        "onlyChannel": "Ik antwoord alleen in <#{channel}>. Stel je vraag daar.",
-        "dmDisabled": "Ik antwoord in kanalen, niet privé. Schrijf me in een kanaal.",
+        "onlyChannel": "Hoi! 👋 Antwoorden staan hier: <#{channel}> — klik op de naam en stel je vraag daar.",
+        "dmDisabled": "Hoi! 👋 Schrijf me in een kanaal, ik antwoord daar.",
         "fbTitle": "Feedback",
         "fbLabel": "Wat ontbreekt of klopt niet?",
         "fbSend": "Verstuur",
@@ -588,17 +589,25 @@ async def _get_api(method: str, **params) -> dict:
 _LANG_HINTS = {
     "it": {"il", "lo", "la", "gli", "che", "come", "per", "con", "una", "uno", "sono",
            "questo", "cosa", "posso", "devo", "dove", "quando", "perché", "grazie",
-           "ciao", "anche", "più", "senza", "fare", "creare", "impostare"},
+           "ciao", "anche", "più", "senza", "fare", "creare", "impostare", "buongiorno",
+           "buonasera", "salve", "scusa", "aiuto", "domanda", "funziona", "serve",
+           "voglio", "vorrei", "ho", "mi", "ti", "per favore", "prego"},
     "en": {"the", "how", "what", "with", "this", "that", "can", "do", "does", "where",
            "when", "why", "thanks", "hello", "please", "need", "want", "make", "create",
-           "set", "up", "and", "for"},
+           "set", "up", "and", "for", "hi", "hey", "good", "morning", "afternoon",
+           "evening", "help", "question", "work", "works", "would", "like", "i", "my"},
     "fr": {"le", "la", "les", "des", "une", "un", "comment", "pour", "avec", "que",
            "qui", "quoi", "merci", "bonjour", "je", "vous", "nous", "créer", "faire",
-           "et", "dans"},
+           "et", "dans", "bonsoir", "salut", "svp", "plaît", "aide", "question",
+           "fonctionne", "veux", "voudrais", "pourquoi", "où", "mon", "ma", "mes"},
     "de": {"der", "die", "das", "und", "wie", "was", "mit", "für", "ein", "eine", "ich",
-           "sie", "wir", "danke", "hallo", "erstellen", "kann", "muss", "nicht", "auf"},
+           "sie", "wir", "danke", "hallo", "erstellen", "kann", "muss", "nicht", "auf",
+           "guten", "morgen", "tag", "abend", "nacht", "bitte", "hilfe", "frage",
+           "funktioniert", "geht", "warum", "wo", "wann", "wer", "mein", "meine", "ist"},
     "nl": {"de", "het", "een", "en", "hoe", "wat", "met", "voor", "ik", "wij", "dank",
-           "hallo", "maken", "kan", "moet", "niet", "van"},
+           "maken", "kan", "moet", "niet", "van", "hoi", "goedemorgen",
+           "middag", "avond", "nacht", "bedankt", "alsjeblieft", "help", "vraag",
+           "werkt", "waarom", "waar", "wanneer", "wie", "mijn", "jij", "zijn"},
 }
 
 
@@ -960,7 +969,10 @@ async def _handle(event: dict) -> None:
             now = time.time()
             if now - _guided_at.get(user, 0) > 3600:
                 _guided_at[user] = now
-                lang = detect_language(event.get("text") or "") or "en"
+                detected = detect_language(event.get("text") or "")
+                if detected:
+                    _last_lang[user] = detected
+                lang = detected or _last_lang.get(user) or "en"
                 target = SLACK_HOME_CHANNEL or SLACK_ALLOWED_CHANNEL
                 text = (
                     _text(lang, "onlyChannel", channel=target)
@@ -976,7 +988,10 @@ async def _handle(event: dict) -> None:
             now = time.time()
             if now - _guided_at.get(user, 0) > 3600:
                 _guided_at[user] = now
-                lang = detect_language(event.get("text") or "") or "en"
+                detected = detect_language(event.get("text") or "")
+                if detected:
+                    _last_lang[user] = detected
+                lang = detected or _last_lang.get(user) or "en"
                 text = (
                     _text(lang, "onlyChannel", channel=SLACK_HOME_CHANNEL)
                     if SLACK_HOME_CHANNEL
@@ -1020,7 +1035,16 @@ async def _handle(event: dict) -> None:
     if not text:
         text = "Ciao! Fammi una domanda sul manuale GolfSuite."
 
-    lang = get_pref(user) or detect_language(text) or await _user_lang(user) or "en"
+    detected = detect_language(text)
+    if detected:
+        _last_lang[user] = detected
+    lang = (
+        get_pref(user)
+        or detected
+        or _last_lang.get(user)
+        or await _user_lang(user)
+        or "en"
+    )
     await answer_and_post(text, channel, thread, session, lang, user, is_dm)
 
 
