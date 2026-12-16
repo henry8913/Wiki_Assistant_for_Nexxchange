@@ -997,6 +997,11 @@ async def _handle(event: dict) -> None:
                     if SLACK_HOME_CHANNEL
                     else _text(lang, "dmDisabled")
                 )
+                print(
+                    f"[slack] dm redirect lang={lang!r} detected={detected!r} "
+                    f"text={(event.get('text') or '')[:40]!r}",
+                    flush=True,
+                )
                 await _post(channel, text)
             return
         if kind == "app_home_opened":
