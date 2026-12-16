@@ -867,6 +867,7 @@ async def answer_and_post(
     lang: str = "",
     user_id: str = "",
     is_dm: bool = False,
+    images: list | None = None,
 ) -> None:
     placeholder = await _post(channel, "🔎 Cerco nel wiki…", thread_ts)
     ts = placeholder.get("ts") or ""
@@ -876,6 +877,7 @@ async def answer_and_post(
             question,
             session_id=session_id,
             dependencies={"language": lang} if lang else None,
+            images=images or None,
         )
         content = (getattr(run, "content", "") or "").strip()
     except Exception as exc:
@@ -1073,8 +1075,23 @@ async def _handle(event: dict) -> None:
     else:
         return
 
+    # Allegati: immagini -> vision, PDF/Excel/Word/testo -> note nel prompt
+    images: list = []
+    try:
+        from wiki_assistant.slack_attachments import collect as _collect_files
+
+        images, notes = await _collect_files(event)
+        if notes:
+            text = (text + "\n\n" + "\n\n".join(notes)).strip()
+    except Exception as exc:
+        print(f"[slack] allegati: {exc}", flush=True)
+
     if not text:
-        text = "Ciao! Fammi una domanda sul manuale GolfSuite."
+        text = (
+            "Guarda l'allegato e aiutami."
+            if images
+            else "Ciao! Fammi una domanda sul manuale GolfSuite."
+        )
 
     detected = detect_language(text)
     if detected:
@@ -1086,7 +1103,7 @@ async def _handle(event: dict) -> None:
         or await _user_lang(user)
         or "en"
     )
-    await answer_and_post(text, channel, thread, session, lang, user, is_dm)
+    await answer_and_post(text, channel, thread, session, lang, user, is_dm, images)
 
 
 def _text(lang: str, key: str, **values) -> str:
