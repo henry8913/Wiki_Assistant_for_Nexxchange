@@ -100,6 +100,7 @@ def ingest_all(
     pages_by_space: dict[str, list[WikiPage]],
     force: bool = False,
     with_images: bool = True,
+    crawler=None,
 ):
     total = sum(len(pages) for pages in pages_by_space.values())
     processed = 0
@@ -148,7 +149,7 @@ def ingest_all(
                 # Raccolgo le immagini piu' grandi della pagina e le descrivo:
                 # finiscono nei metadati del chunk, non come chunk separati.
                 images_meta: list[dict] = []
-                if with_images and page.image_urls:
+                if with_images and page.image_urls and crawler is not None:
                     t0 = time.time()
                     image_paths = download_page_images(crawler, page, IMAGES_DIR)
                     timings["img_download"] = time.time() - t0
@@ -279,7 +280,10 @@ def _run(args) -> None:
     try:
         pages_by_space = crawler.get_all_pages_for_all_spaces()
         page_changes = ingest_all(
-            pages_by_space, force=args.force, with_images=not args.no_images
+            pages_by_space,
+            force=args.force,
+            with_images=not args.no_images,
+            crawler=crawler,
         ) or page_changes
 
         # Clean up chunks of pages that no longer exist. Only on a full crawl:
