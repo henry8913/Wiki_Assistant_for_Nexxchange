@@ -114,6 +114,12 @@ SLACK_SIGNING_SECRET: str = _env("SLACK_SIGNING_SECRET")
 # Canale Slack in cui l'assistente risponde (ID canale, es. C0123456789).
 # Se impostato, l'assistente ignora tutti gli altri canali e i DM (niente chat privata).
 SLACK_ALLOWED_CHANNEL: str = _env("SLACK_ALLOWED_CHANNEL", "")
+# L'assistente risponde nei DM? Default: no (solo nei canali).
+SLACK_DM_ENABLED: bool = _env("SLACK_DM_ENABLED", "false").lower() in (
+    "1", "true", "yes", "on",
+)
+# Canale suggerito quando qualcuno scrive in DM (per il messaggio di rimando).
+SLACK_HOME_CHANNEL: str = _env("SLACK_HOME_CHANNEL", "")
 
 # ---------------------------------------------------------------------------
 # Pannello admin (feedback / note di rilascio)

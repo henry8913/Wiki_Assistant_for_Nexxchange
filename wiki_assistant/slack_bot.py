@@ -28,6 +28,8 @@ from wiki_assistant.config import (
     SLACK_ALLOWED_CHANNEL,
     SLACK_APP_TOKEN,
     SLACK_BOT_TOKEN,
+    SLACK_DM_ENABLED,
+    SLACK_HOME_CHANNEL,
     SLACK_SIGNING_SECRET,
 )
 
@@ -57,6 +59,7 @@ TEXTS = {
         "fbDown": "👎 Non utile",
         "fbThanks": "✅ Grazie per il feedback!",
         "onlyChannel": "Rispondo solo nel canale <#{channel}>. Scrivi la tua domanda lì.",
+        "dmDisabled": "Rispondo nei canali, non in privato. Scrivimi in un canale.",
         "fbTitle": "Feedback",
         "fbLabel": "Cosa manca o cosa non torna?",
         "fbSend": "Invia",
@@ -83,6 +86,7 @@ TEXTS = {
         "fbDown": "👎 Not useful",
         "fbThanks": "✅ Thanks for the feedback!",
         "onlyChannel": "I only answer in <#{channel}>. Ask your question there.",
+        "dmDisabled": "I answer in channels, not in private. Write to me in a channel.",
         "fbTitle": "Feedback",
         "fbLabel": "What is missing or wrong?",
         "fbSend": "Send",
@@ -109,6 +113,7 @@ TEXTS = {
         "fbDown": "👎 Pas utile",
         "fbThanks": "✅ Merci pour votre retour !",
         "onlyChannel": "Je réponds uniquement dans <#{channel}>. Posez votre question là-bas.",
+        "dmDisabled": "Je réponds dans les canaux, pas en privé. Écrivez-moi dans un canal.",
         "fbTitle": "Retour",
         "fbLabel": "Que manque-t-il ou que ne va pas ?",
         "fbSend": "Envoyer",
@@ -135,6 +140,7 @@ TEXTS = {
         "fbDown": "👎 Nicht hilfreich",
         "fbThanks": "✅ Danke für dein Feedback!",
         "onlyChannel": "Ich antworte nur in <#{channel}>. Stelle deine Frage dort.",
+        "dmDisabled": "Ich antworte in Kanälen, nicht privat. Schreib mir in einem Kanal.",
         "fbTitle": "Feedback",
         "fbLabel": "Was fehlt oder stimmt nicht?",
         "fbSend": "Senden",
@@ -161,6 +167,7 @@ TEXTS = {
         "fbDown": "👎 Niet nuttig",
         "fbThanks": "✅ Bedankt voor je feedback!",
         "onlyChannel": "Ik antwoord alleen in <#{channel}>. Stel je vraag daar.",
+        "dmDisabled": "Ik antwoord in kanalen, niet privé. Schrijf me in een kanaal.",
         "fbTitle": "Feedback",
         "fbLabel": "Wat ontbreekt of klopt niet?",
         "fbSend": "Verstuur",
@@ -954,10 +961,31 @@ async def _handle(event: dict) -> None:
             if now - _guided_at.get(user, 0) > 3600:
                 _guided_at[user] = now
                 lang = detect_language(event.get("text") or "") or "en"
-                await _post(
-                    channel, _text(lang, "onlyChannel", channel=SLACK_ALLOWED_CHANNEL)
+                target = SLACK_HOME_CHANNEL or SLACK_ALLOWED_CHANNEL
+                text = (
+                    _text(lang, "onlyChannel", channel=target)
+                    if target
+                    else _text(lang, "dmDisabled")
                 )
+                await _post(channel, text)
         return
+
+    # DM disattivati (default): l'assistente risponde solo nei canali.
+    if not SLACK_DM_ENABLED:
+        if kind == "message" and event.get("channel_type") == "im":
+            now = time.time()
+            if now - _guided_at.get(user, 0) > 3600:
+                _guided_at[user] = now
+                lang = detect_language(event.get("text") or "") or "en"
+                text = (
+                    _text(lang, "onlyChannel", channel=SLACK_HOME_CHANNEL)
+                    if SLACK_HOME_CHANNEL
+                    else _text(lang, "dmDisabled")
+                )
+                await _post(channel, text)
+            return
+        if kind == "app_home_opened":
+            return
     is_dm = False
     if kind == "app_mention":
         text = _MENTION_RE.sub("", event.get("text") or "").strip()
@@ -1019,6 +1047,21 @@ async def _handle_slash(payload: dict) -> None:
                             "text": (
                                 f"Please use the assistant in <#{SLACK_ALLOWED_CHANNEL}>."
                             ),
+                        },
+                    )
+            except Exception:
+                pass
+        return
+    if payload.get("channel_name") == "directmessage" and not SLACK_DM_ENABLED:
+        url = payload.get("response_url") or ""
+        if url:
+            try:
+                async with httpx.AsyncClient(timeout=10) as client:
+                    await client.post(
+                        url,
+                        json={
+                            "response_type": "ephemeral",
+                            "text": "Use the assistant in a channel, not in DM.",
                         },
                     )
             except Exception:
