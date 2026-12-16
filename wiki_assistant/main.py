@@ -306,11 +306,12 @@ if static_dir.exists():
         # Se CHAT_URL è impostato (es. il canale Slack), /chat reindirizza lì.
         # La chat web resta disponibile su /web e su /chat?web=1.
         if CHAT_URL and web != "1":
-            from fastapi.responses import RedirectResponse
-
-            return RedirectResponse(
-                url=CHAT_URL, status_code=302, headers={"Cache-Control": "no-store"}
-            )
+            # Pagina con i metatag (anteprima link WhatsApp/Slack/Telegram) che
+            # porta su Slack via JS: un 302 secco faceva perdere l'anteprima.
+            html = (static_dir / "chat_go.html").read_text(encoding="utf-8")
+            html = html.replace("__CHAT_URL__", html_escape(CHAT_URL, quote=True))
+            html = html.replace("__CHAT_URL_JS__", json.dumps(CHAT_URL))
+            return _chat_response(request, html)
         return _chat_response(request, _chat_html())
 
     @app.api_route("/web", methods=["GET", "HEAD"], response_class=HTMLResponse)
