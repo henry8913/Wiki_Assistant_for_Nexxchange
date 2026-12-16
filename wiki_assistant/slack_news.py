@@ -248,18 +248,32 @@ def build_box(lang: str, releases: list[dict], selected_ts: str = "") -> tuple[s
     return fallback, blocks
 
 
-def _post(token: str, channel: str, text: str) -> bool:
+def _post(token: str, channel: str, text: str, blocks: list | None = None) -> bool:
+    payload = {"channel": channel, "text": text}
+    if blocks:
+        payload["blocks"] = blocks
     try:
         r = httpx.post(
             "https://slack.com/api/chat.postMessage",
             headers={"Authorization": f"Bearer {token}"},
-            json={"channel": channel, "text": text},
+            json=payload,
             timeout=30,
         )
-        ok = bool(r.json().get("ok"))
-        if not ok:
-            print(f"[slack] notifica release: {r.json().get('error')}", flush=True)
-        return ok
+        data = r.json()
+        if data.get("ok"):
+            return True
+        if blocks and data.get("error") == "invalid_blocks":
+            payload.pop("blocks", None)
+            r2 = httpx.post(
+                "https://slack.com/api/chat.postMessage",
+                headers={"Authorization": f"Bearer {token}"},
+                json=payload,
+                timeout=30,
+            )
+            if r2.json().get("ok"):
+                return True
+        print(f"[slack] notifica release: {data.get('error')}", flush=True)
+        return False
     except Exception as exc:
         print(f"[slack] notifica release: {exc}", flush=True)
         return False
@@ -322,12 +336,14 @@ def notify_release(release: dict) -> bool:
     if not channels:
         return False
 
-    text = "📣 *Wiki updated*\n" + render_release(release, "en", latest=False)
-    parts = _split(text)
+    # Stesso messaggio di /wiki-news: tendina con lo storico e ultima release aperta.
+    releases = real_releases(100)
+    rel_ts = str(release.get("ts") or "")
+    if not any(str(r.get("ts")) == rel_ts for r in releases):
+        releases = [release] + releases
+    text, blocks = build_box("en", releases, rel_ts)
     ok_any = False
     for channel in channels:
-        ok = True
-        for part in parts:
-            ok = _post(token, channel, part) and ok
+        ok = _post(token, channel, text, blocks)
         ok_any = ok_any or ok
     return ok_any
