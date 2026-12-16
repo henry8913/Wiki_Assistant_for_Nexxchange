@@ -103,8 +103,8 @@ TEXTS = {
         "langLabel": "Choose the language",
         "newChat": "🆕 *New conversation* — ask your question by replying in this thread. Other conversations stay separate.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
-        "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
-        "welcome": "👋 Hi! I'm the *Wiki Assistant*: I answer from the GolfSuite manual, always cite the page and show the screenshots.\n\nAsk a question here, or mention me in a channel.\n\n*Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl)\n• `/wiki-news` — release notes\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
+        "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl, auto)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
+        "welcome": "👋 Hi! I'm the *Wiki Assistant*: I answer from the GolfSuite manual, always cite the page and show the screenshots.\n\nAsk a question here, or mention me in a channel.\n\n*Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl, auto)\n• `/wiki-news` — release notes\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
     },
     "fr": {
         "langSet": "✅ Langue définie : *{code}*",
@@ -1085,6 +1085,11 @@ async def _handle_slash(payload: dict) -> None:
 
     name = command.lstrip("/")
     if name in ("wiki-lang", "wiki-lingua"):
+        if arg in ("auto",):
+            set_pref(user, "")
+            _lang_cache.pop(user, None)
+            await _post(channel, _text(lang or "en", "langSet", code="AUTO"))
+            return
         code = arg[:2]
         if code in SUPPORTED_LANGS:
             set_pref(user, code)
