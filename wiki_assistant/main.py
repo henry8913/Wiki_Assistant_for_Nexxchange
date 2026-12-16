@@ -25,8 +25,10 @@ from wiki_assistant.config import (
     ADMIN_SESSION_SECRET,
     ADMIN_USERS,
     APP_ENV,
+    CHAT_URL,
     HOST,
     PORT,
+    SLACK_INVITE_URL,
     WEBHOOK_SECRET,
 )
 from wiki_assistant.db import session_db
@@ -426,7 +428,7 @@ if static_dir.exists():
 <header>
   <div><span class="brand-t">Wiki Assistant</span><span class="brand-s">Nexxchange · __SUB__</span></div>
   <span class="badge-admin">Admin</span>
-  <a class="back" href="/chat">__BACK__</a>
+  <a class="back" href="__CHAT_URL__" __TARGET__>__BACK__</a>
 </header>
 <div class="wrap">
   <form class="card" method="post" action="/admin/login">
@@ -457,8 +459,12 @@ if static_dir.exists():
             f'{" class=\'on\'" if code == ui else ""}>{code.upper()}</a>'
             for code in ADMIN_UI_LANGS
         )
+        chat_url = CHAT_URL or "/chat"
+        target = 'target="_blank" rel="noopener"' if chat_url.startswith("http") else ""
         html = LOGIN_HTML
         for key, value in (
+            ("__CHAT_URL__", html_escape(chat_url)),
+            ("__TARGET__", target),
             ("__LANG__", ui),
             ("__TITLE__", html_escape(t["title"])),
             ("__SUB__", html_escape(t["sub"])),
@@ -583,6 +589,8 @@ if static_dir.exists():
                 club_options=club_options,
                 resolver_options=resolver_options,
                 data=data,
+                chat_url=CHAT_URL or "/chat",
+                slack_invite_url=SLACK_INVITE_URL,
                 auto_lang=auto_lang,
                 db_error=db_error,
                 asset_version=ASSET_VERSION,

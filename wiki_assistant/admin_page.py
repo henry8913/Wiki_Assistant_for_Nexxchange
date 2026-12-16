@@ -19,6 +19,7 @@ I18N = {
         "subtitle": "Nexxchange · pannello interno",
         "logout": "Esci",
         "chat": "Vai alla chat",
+        "invite": "Invita",
         "lead": "Feedback lasciati dagli utenti. Mostra quale pagina della wiki va migliorata: l'assistente non cambia da solo.",
         "useful": "Risposte utili",
         "total": "Feedback negativi",
@@ -46,6 +47,7 @@ I18N = {
         "subtitle": "Nexxchange · internal panel",
         "logout": "Log out",
         "chat": "Go to chat",
+        "invite": "Invite",
         "lead": "Feedback left by users. It shows which wiki page needs improvement: the assistant does not change by itself.",
         "useful": "Useful answers",
         "total": "Negative feedback",
@@ -73,6 +75,7 @@ I18N = {
         "subtitle": "Nexxchange · internes Panel",
         "logout": "Abmelden",
         "chat": "Zum Chat",
+        "invite": "Einladen",
         "lead": "Nutzer-Feedback. Zeigt, welche Wiki-Seite verbessert werden muss: der Assistent ändert sich nicht von selbst.",
         "useful": "Hilfreiche Antworten",
         "total": "Negatives Feedback",
@@ -100,6 +103,7 @@ I18N = {
         "subtitle": "Nexxchange · panneau interne",
         "logout": "Déconnexion",
         "chat": "Aller au chat",
+        "invite": "Inviter",
         "lead": "Retours laissés par les utilisateurs. Ils montrent quelle page du wiki doit être améliorée : l'assistant ne change pas tout seul.",
         "useful": "Réponses utiles",
         "total": "Retours négatifs",
@@ -127,6 +131,7 @@ I18N = {
         "subtitle": "Nexxchange · intern paneel",
         "logout": "Uitloggen",
         "chat": "Naar de chat",
+        "invite": "Uitnodigen",
         "lead": "Feedback van gebruikers. Het laat zien welke wikipagina verbeterd moet worden: de assistent verandert niet vanzelf.",
         "useful": "Nuttige antwoorden",
         "total": "Negatieve feedback",
@@ -348,6 +353,8 @@ def render(
     q: str,
     data: dict,
     auto_lang: bool = False,
+    chat_url: str = "/chat",
+    slack_invite_url: str = "",
     club: str = "all",
     resolver: str = "all",
     club_options: list | None = None,
@@ -483,6 +490,12 @@ def render(
         f'<option value="{escape(r)}"{" selected" if r == resolver else ""}>'
         f'{t["resolverAll"].split(":")[0]}: {escape(r)}</option>'
         for r in resolvers_list
+    )
+    invite_html = (
+        f'<a class="hbtn ghost" href="{escape(slack_invite_url)}" target="_blank" '
+        f'rel="noopener" title="Slack invite">{t["invite"]}</a>'
+        if slack_invite_url
+        else ""
     )
     error_banner = (
         '<div class="info err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -668,6 +681,7 @@ def render(
   </div>
   <span class="badge-admin">Admin</span>
   <div class="actions">
+    {invite_html}
     <a class="icon-btn" href="{GITHUB_URL}" target="_blank" rel="noopener" title="GitHub">
       <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
     </a>
@@ -675,7 +689,7 @@ def render(
       {opt("auto", "auto" if auto_lang else ui, "Auto")}{opt("it", "auto" if auto_lang else ui, "IT")}{opt("en", "auto" if auto_lang else ui, "EN")}{opt("fr", "auto" if auto_lang else ui, "FR")}{opt("de", "auto" if auto_lang else ui, "DE")}{opt("nl", "auto" if auto_lang else ui, "NL")}
     </select>
     <span class="user"><span class="avatar">{initial}</span><span class="user-name">{escape(user)}</span></span>
-    <a class="hbtn primary" href="/chat" target="_blank" rel="noopener">{t["chat"]}
+    <a class="hbtn primary" href="{escape(chat_url)}" target="_blank" rel="noopener">{t["chat"]}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
     </a>
     <a class="hbtn ghost" href="/admin/logout">{t["logout"]}</a>

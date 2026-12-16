@@ -77,6 +77,12 @@ DATABASE_URL: str = _env(
 # URL pubblico del servizio: serve a costruire link assoluti (immagini del wiki).
 PUBLIC_BASE_URL: str = _env("PUBLIC_BASE_URL", "https://wiki-assistant.henrydev.it")
 
+# URL della chat: vuoto = chat web interna (/chat). Impostalo al canale Slack
+# se vuoi che "Vai alla chat" apra Slack (es. https://...slack.com/archives/C...).
+CHAT_URL: str = _env("CHAT_URL", "")
+# Link d'invito al workspace Slack (mostrato solo nell'admin, dietro login).
+SLACK_INVITE_URL: str = _env("SLACK_INVITE_URL", "")
+
 # ---------------------------------------------------------------------------
 # Aggiornamento automatico
 # ---------------------------------------------------------------------------
