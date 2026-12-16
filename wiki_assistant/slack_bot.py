@@ -60,6 +60,11 @@ TEXTS = {
         "fbDown": "👎 Non utile",
         "fbThanks": "✅ Grazie per il feedback!",
         "onlyChannel": "Ciao! 👋 Le risposte sono qui: <#{channel}> — clicca il nome e scrivi la tua domanda lì.",
+        "newsPdfs": '📄 PDF: {names}',
+        "newsWebsite": '🌐 Sito web aggiornato ({n} pagine)',
+        "memberWelcome": "👋 Benvenuto/a <@{user}>! Per fare una domanda qui, scrivi *@Wiki Assistant* + la domanda (digita `@Wiki` e scegli l'assistente dalla lista).",
+        "dmHowTo": 'Per fare una domanda nel canale, menziona *@Wiki Assistant* (digita `@Wiki` e sceglilo dalla lista).',
+        "dmIntro": 'Ciao! 👋 Rispondo in <#{channel}> — clicca il nome e scrivi la tua domanda lì.',
         "dmDisabled": "Ciao! 👋 Scrivimi in un canale, ti rispondo lì.",
         "fbTitle": "Feedback",
         "fbLabel": "Cosa manca o cosa non torna?",
@@ -87,6 +92,9 @@ TEXTS = {
         "fbDown": "👎 Not useful",
         "fbThanks": "✅ Thanks for the feedback!",
         "onlyChannel": "Hi! 👋 Answers are here: <#{channel}> — click the name and ask your question there.",
+        "newsPdfs": '📄 PDF: {names}',
+        "newsWebsite": '🌐 Website updated ({n} pages)',
+        "memberWelcome": '👋 Welcome <@{user}>! To ask a question here, type *@Wiki Assistant* + your question (type `@Wiki` and pick the assistant from the list).',
         "dmIntro": "Hi! 👋 I answer in <#{channel}> — click the name and ask your question there.",
         "dmHowTo": "To ask in the channel, mention *@Wiki Assistant* (type `@Wiki` and pick it from the list).",
         "dmDisabled": "Hi! 👋 Write to me in a channel, I'll answer there.",
@@ -116,6 +124,11 @@ TEXTS = {
         "fbDown": "👎 Pas utile",
         "fbThanks": "✅ Merci pour votre retour !",
         "onlyChannel": "Bonjour ! 👋 Les réponses sont ici : <#{channel}> — cliquez sur le nom et posez votre question là-bas.",
+        "newsPdfs": '📄 PDF : {names}',
+        "newsWebsite": '🌐 Site web mis à jour ({n} pages)',
+        "memberWelcome": "👋 Bienvenue <@{user}> ! Pour poser une question ici, écrivez *@Wiki Assistant* + votre question (tapez `@Wiki` et choisissez l'assistant).",
+        "dmHowTo": 'Pour poser une question dans le canal, mentionnez *@Wiki Assistant* (tapez `@Wiki` et choisissez-le dans la liste).',
+        "dmIntro": 'Bonjour ! 👋 Je réponds dans <#{channel}> — cliquez sur le nom et posez votre question là-bas.',
         "dmDisabled": "Bonjour ! 👋 Écrivez-moi dans un canal, je réponds là-bas.",
         "fbTitle": "Retour",
         "fbLabel": "Que manque-t-il ou que ne va pas ?",
@@ -143,6 +156,11 @@ TEXTS = {
         "fbDown": "👎 Nicht hilfreich",
         "fbThanks": "✅ Danke für dein Feedback!",
         "onlyChannel": "Hallo! 👋 Antworten gibt es hier: <#{channel}> — klick auf den Namen und stell deine Frage dort.",
+        "newsPdfs": '📄 PDFs: {names}',
+        "newsWebsite": '🌐 Website aktualisiert ({n} Seiten)',
+        "memberWelcome": '👋 Willkommen <@{user}>! Um hier eine Frage zu stellen, schreibe *@Wiki Assistant* + deine Frage (tippe `@Wiki` und wähle den Assistenten).',
+        "dmHowTo": 'Um im Kanal zu fragen, erwähne *@Wiki Assistant* (tippe `@Wiki` und wähle ihn aus der Liste).',
+        "dmIntro": 'Hallo! 👋 Ich antworte in <#{channel}> — klick auf den Namen und stell deine Frage dort.',
         "dmDisabled": "Hallo! 👋 Schreib mir in einem Kanal, ich antworte dort.",
         "fbTitle": "Feedback",
         "fbLabel": "Was fehlt oder stimmt nicht?",
@@ -170,6 +188,11 @@ TEXTS = {
         "fbDown": "👎 Niet nuttig",
         "fbThanks": "✅ Bedankt voor je feedback!",
         "onlyChannel": "Hoi! 👋 Antwoorden staan hier: <#{channel}> — klik op de naam en stel je vraag daar.",
+        "newsPdfs": "📄 PDF's: {names}",
+        "newsWebsite": "🌐 Website bijgewerkt ({n} pagina's)",
+        "memberWelcome": '👋 Welkom <@{user}>! Om hier een vraag te stellen, typ *@Wiki Assistant* + je vraag (typ `@Wiki` en kies de assistent).',
+        "dmHowTo": 'Om in het kanaal te vragen, noem *@Wiki Assistant* (typ `@Wiki` en kies hem uit de lijst).',
+        "dmIntro": 'Hoi! 👋 Ik antwoord in <#{channel}> — klik op de naam en stel je vraag daar.',
         "dmDisabled": "Hoi! 👋 Schrijf me in een kanaal, ik antwoord daar.",
         "fbTitle": "Feedback",
         "fbLabel": "Wat ontbreekt of klopt niet?",
@@ -985,24 +1008,38 @@ async def _handle(event: dict) -> None:
         return
 
     # DM disattivati (default): l'assistente risponde solo nei canali.
+    if kind == "member_joined_channel":
+        target = SLACK_HOME_CHANNEL or SLACK_ALLOWED_CHANNEL
+        if target and channel != target:
+            return
+        if user == _bot_user_id:
+            return
+        lang = get_pref(user) or await _user_lang(user) or "en"
+        await _post(
+            channel,
+            _text(lang, "memberWelcome", user=user) + "\n\n" + _text(lang, "help"),
+        )
+        return
+
     if not SLACK_DM_ENABLED:
         if kind == "message" and event.get("channel_type") == "im":
-            now = time.time()
-            if now - _guided_at.get(user, 0) > 3600:
-                _guided_at[user] = now
-                intro = (
-                    _text("en", "dmIntro", channel=SLACK_HOME_CHANNEL)
-                    if SLACK_HOME_CHANNEL
-                    else _text("en", "dmDisabled")
-                )
-                text = (
-                    intro
-                    + "\n\n"
-                    + _text("en", "dmHowTo")
-                    + "\n\n"
-                    + _text("en", "help")
-                )
-                await _post(channel, text)
+            detected = detect_language(event.get("text") or "")
+            if detected:
+                _last_lang[user] = detected
+            lang = (
+                get_pref(user)
+                or detected
+                or _last_lang.get(user)
+                or await _user_lang(user)
+                or "en"
+            )
+            intro = (
+                _text(lang, "dmIntro", channel=SLACK_HOME_CHANNEL)
+                if SLACK_HOME_CHANNEL
+                else _text(lang, "dmDisabled")
+            )
+            text = intro + "\n\n" + _text(lang, "dmHowTo") + "\n\n" + _text(lang, "help")
+            await _post(channel, text)
             return
         if kind == "app_home_opened":
             return
@@ -1126,12 +1163,18 @@ async def _handle_slash(payload: dict) -> None:
                 + list(release.get("updated") or [])
                 + list(release.get("removed") or [])
             )
-            if not items:
+            website = int(release.get("website") or 0)
+            pdfs = list(release.get("pdfs") or [])
+            if not items and not website and not pdfs:
                 continue
             shown += 1
             lines.append(f"*{release.get('date', '')}*")
             for item in items[:8]:
                 lines.append(f"• [{item.get('space', '')}] {item.get('title', '')}")
+            if website:
+                lines.append("• " + _text(lang, "newsWebsite", n=website))
+            if pdfs:
+                lines.append("• " + _text(lang, "newsPdfs", names=", ".join(pdfs[:5])))
         if not shown:
             await _post(channel, _text(lang, "noNews"))
             return
