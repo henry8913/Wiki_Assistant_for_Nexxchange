@@ -141,10 +141,10 @@ def release_items(rel: dict) -> list[dict]:
     return items
 
 
-def real_releases(limit: int = 10) -> list[dict]:
-    """Ultime release che hanno davvero qualcosa da mostrare."""
+def real_releases(limit: int = 100) -> list[dict]:
+    """Release con qualcosa da mostrare (tutto lo storico disponibile)."""
     out = []
-    for rel in recent_releases(max(limit * 2, 20)):
+    for rel in recent_releases(1000):
         if release_items(rel):
             out.append(rel)
         if len(out) >= limit:
@@ -212,7 +212,7 @@ def build_box(lang: str, releases: list[dict], selected_ts: str = "") -> tuple[s
     blocks: list[dict] = [
         {"type": "header", "text": {"type": "plain_text", "text": f"📣 {L['title']}"}}
     ]
-    options = [_release_option(r, lang, i == 0) for i, r in enumerate(releases[:20])]
+    options = [_release_option(r, lang, i == 0) for i, r in enumerate(releases[:100])]
     if options:
         initial = next(
             (o for o in options if o["value"] == str(chosen.get("ts"))), options[0]

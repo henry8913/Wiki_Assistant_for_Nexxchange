@@ -1173,7 +1173,7 @@ async def _handle_slash(payload: dict) -> None:
     if name in ("wiki-news", "wiki-novita"):
         from wiki_assistant.slack_news import build_box, real_releases
 
-        releases = real_releases(10)
+        releases = real_releases(100)
         if not releases:
             await _post(channel, _text(lang, "noNews"))
             return
@@ -1351,7 +1351,7 @@ async def _handle_interaction(payload: dict) -> None:
 
             selected = ((action.get("selected_option") or {}).get("value") or "")
             lang = get_pref(user) or "en"
-            text, blocks = build_box(lang, real_releases(10), selected)
+            text, blocks = build_box(lang, real_releases(100), selected)
             await _update(channel, message_ts, text, blocks)
             return
 

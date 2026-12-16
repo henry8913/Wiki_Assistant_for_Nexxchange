@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 RELEASES_FILE = Path("data/releases.json")
-MAX_RELEASES = 60
+MAX_RELEASES = 120
 
 
 def _load() -> list[dict]:
