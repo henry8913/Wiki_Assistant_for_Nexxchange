@@ -1171,30 +1171,15 @@ async def _handle_slash(payload: dict) -> None:
         return
 
     if name in ("wiki-news", "wiki-novita"):
-        lines = [_text(lang, "newsTitle")]
-        shown = 0
-        for release in recent_releases(3):
-            items = (
-                list(release.get("added") or [])
-                + list(release.get("updated") or [])
-                + list(release.get("removed") or [])
-            )
-            website = int(release.get("website") or 0)
-            pdfs = list(release.get("pdfs") or [])
-            if not items and not website and not pdfs:
-                continue
-            shown += 1
-            lines.append(f"*{release.get('date', '')}*")
-            for item in items[:8]:
-                lines.append(f"• [{item.get('space', '')}] {item.get('title', '')}")
-            if website:
-                lines.append("• " + _text(lang, "newsWebsite", n=website))
-            if pdfs:
-                lines.append("• " + _text(lang, "newsPdfs", names=", ".join(pdfs[:5])))
-        if not shown:
+        from wiki_assistant.slack_news import build_box, real_releases
+
+        releases = real_releases(10)
+        if not releases:
             await _post(channel, _text(lang, "noNews"))
             return
-        await _post(channel, "\n".join(lines)[:3900])
+        text, blocks = build_box(lang, releases, str(releases[0].get("ts") or ""))
+        await _post(channel, text, None, blocks)
+        return
 
 
 def verify_request(body: bytes, timestamp: str, signature: str) -> bool:
@@ -1354,12 +1339,21 @@ async def _handle_interaction(payload: dict) -> None:
             return
         action = actions[0]
         action_id = action.get("action_id")
-        if action_id not in ("fb_up", "fb_down", "lang_open", "close_thread", "share_thread"):
+        if action_id not in ("fb_up", "fb_down", "lang_open", "close_thread", "share_thread", "news_select"):
             return
 
         user = (payload.get("user") or {}).get("id") or ""
         channel = (payload.get("channel") or {}).get("id") or ""
         message_ts = (payload.get("message") or {}).get("ts") or ""
+
+        if action_id == "news_select":
+            from wiki_assistant.slack_news import build_box, real_releases
+
+            selected = ((action.get("selected_option") or {}).get("value") or "")
+            lang = get_pref(user) or "en"
+            text, blocks = build_box(lang, real_releases(10), selected)
+            await _update(channel, message_ts, text, blocks)
+            return
 
         row = find_message(channel, message_ts)
         if not row:

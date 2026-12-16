@@ -337,6 +337,14 @@ def _run(args) -> None:
             + len(release["pdfs"])
         )
         print(f"📝 Release registrata: {total} modifiche.")
+        # Notifica automatica nel canale Slack (se configurato)
+        try:
+            from wiki_assistant.slack_news import notify_release
+
+            if notify_release(release):
+                print("📣 Notifica inviata su Slack.")
+        except Exception as exc:
+            print(f"⚠️  Notifica Slack saltata: {exc}")
 
 
 if __name__ == "__main__":

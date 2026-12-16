@@ -120,6 +120,8 @@ SLACK_DM_ENABLED: bool = _env("SLACK_DM_ENABLED", "false").lower() in (
 )
 # Canale suggerito quando qualcuno scrive in DM (per il messaggio di rimando).
 SLACK_HOME_CHANNEL: str = _env("SLACK_HOME_CHANNEL", "")
+# Canale dove pubblicare automaticamente le note di rilascio (vuoto = SLACK_HOME_CHANNEL)
+SLACK_NEWS_CHANNEL: str = _env("SLACK_NEWS_CHANNEL", "")
 
 # ---------------------------------------------------------------------------
 # Pannello admin (feedback / note di rilascio)
