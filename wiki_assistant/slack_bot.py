@@ -1010,6 +1010,7 @@ async def _handle(event: dict) -> None:
     # DM disattivati (default): l'assistente risponde solo nei canali.
     if kind == "member_joined_channel":
         # Benvenuto in QUALSIASI canale dove il bot e' presente, a chi entra.
+        print(f"[slack] member_joined_channel user={user} channel={channel}", flush=True)
         if user == _bot_user_id:
             return
         lang = get_pref(user) or await _user_lang(user) or "en"
