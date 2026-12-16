@@ -111,6 +111,10 @@ SLACK_APP_TOKEN: str = _env("SLACK_APP_TOKEN")
 # Firma delle richieste HTTP di Slack (Events API).
 SLACK_SIGNING_SECRET: str = _env("SLACK_SIGNING_SECRET")
 
+# Canale Slack in cui l'assistente risponde (ID canale, es. C0123456789).
+# Se impostato, l'assistente ignora tutti gli altri canali e i DM (niente chat privata).
+SLACK_ALLOWED_CHANNEL: str = _env("SLACK_ALLOWED_CHANNEL", "")
+
 # ---------------------------------------------------------------------------
 # Pannello admin (feedback / note di rilascio)
 # ---------------------------------------------------------------------------

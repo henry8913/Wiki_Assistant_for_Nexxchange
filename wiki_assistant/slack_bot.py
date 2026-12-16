@@ -25,6 +25,7 @@ from wiki_assistant.changelog import recent_releases
 from wiki_assistant.config import (
     DATABASE_URL,
     PUBLIC_BASE_URL,
+    SLACK_ALLOWED_CHANNEL,
     SLACK_APP_TOKEN,
     SLACK_BOT_TOKEN,
     SLACK_SIGNING_SECRET,
@@ -929,6 +930,11 @@ async def _handle(event: dict) -> None:
     if not channel:
         return
 
+    # Se e' configurato un canale dedicato, l'assistente risponde solo li':
+    # ignora gli altri canali e i messaggi privati (DM).
+    if SLACK_ALLOWED_CHANNEL and channel != SLACK_ALLOWED_CHANNEL:
+        return
+
     kind = event.get("type")
     is_dm = False
     if kind == "app_mention":
@@ -979,6 +985,21 @@ async def _handle_slash(payload: dict) -> None:
     arg = (payload.get("text") or "").strip().lower()
     user = payload.get("user_id") or ""
     channel = payload.get("channel_id") or ""
+    if SLACK_ALLOWED_CHANNEL and channel != SLACK_ALLOWED_CHANNEL:
+        url = payload.get("response_url") or ""
+        if url:
+            try:
+                async with httpx.AsyncClient(timeout=10) as client:
+                    await client.post(
+                        url,
+                        json={
+                            "response_type": "ephemeral",
+                            "text": f"Please use the assistant in <#{SLACK_ALLOWED_CHANNEL}>.",
+                        },
+                    )
+            except Exception:
+                pass
+        return
     lang = await _user_lang(user)
 
     name = command.lstrip("/")
@@ -1169,6 +1190,10 @@ async def _open_lang_modal(trigger_id: str, channel: str, message_ts: str, user:
 async def _handle_interaction(payload: dict) -> None:
     """Pulsanti 👍/👎 e popup del commento."""
     kind = payload.get("type")
+    if SLACK_ALLOWED_CHANNEL:
+        inter_channel = (payload.get("channel") or {}).get("id") or ""
+        if inter_channel and inter_channel != SLACK_ALLOWED_CHANNEL:
+            return
     print(
         f"[slack] interazione {kind}: "
         f"{[a.get('action_id') for a in (payload.get('actions') or [])]}",
