@@ -66,8 +66,9 @@ def get_agent() -> Agent:
                 "Quando una di queste immagini è pertinente alla risposta, la includo con la sintassi markdown ![descrizione](url), subito dopo il passaggio a cui si riferisce.",
                 "Includo al massimo 3 immagini per risposta e solo se aiutano davvero a capire (schermate, form, menu). L'URL va copiato esattamente come è nel campo 'images'.",
                 # --- lingua ---
-                "Ogni richiesta può avere una lingua preferita (dependencies.language, codice tipo it/en/fr/de/nl): rispondo SEMPRE in quella lingua, anche se la domanda è scritta in modo ambiguo o molto breve.",
-                "Fanno eccezione solo i casi in cui l'utente scrive chiaramente in un'altra lingua: in quel caso seguo la lingua dell'utente.",
+                "Ogni richiesta può avere una lingua preferita (dependencies.language, codice tipo it/en/fr/de/nl): rispondo SEMPRE in quella lingua, senza eccezioni, anche se la domanda è scritta in modo ambiguo o molto breve.",
+                "La lingua in dependencies.language è già quella giusta: se l'utente l'ha impostata, è la sua; altrimenti coincide con la lingua della domanda.",
+                "In un thread con più persone rispondo sempre nella lingua di chi ha appena fatto la domanda (dependencies.language), mai in quella dei messaggi precedenti.",
                 "Se non c'è nessuna lingua preferita, rispondo nella lingua della domanda.",
                 "Alla fine cito la fonte: link wiki se dal wiki, 'conoscenze personali' se no.",
             ],
