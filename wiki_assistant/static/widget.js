@@ -683,7 +683,7 @@
 
     var html = '';
     var shown = 0;
-    releasesCache.slice(0, 3).forEach(function (rel) {
+    releasesCache.forEach(function (rel) {
       var items = releaseItems(rel);
       if (!items.length) return;
       var isLatest = shown === 0;
@@ -755,7 +755,7 @@
 
   function refreshNews(announce) {
     var xhr = new XMLHttpRequest();
-    xhr.open('GET', BASE_URL + '/api/releases?limit=10', true);
+    xhr.open('GET', BASE_URL + '/api/releases?limit=100', true);
     xhr.onload = function () {
       if (xhr.status !== 200) return;
       try {
