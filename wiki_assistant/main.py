@@ -280,8 +280,7 @@ ASSET_VERSION = _asset_version()
 if static_dir.exists():
     app.mount("/static", NoCacheStaticFiles(directory=str(static_dir)), name="static")
 
-    @app.api_route("/chat", methods=["GET", "HEAD"], response_class=HTMLResponse)
-    async def chat_page(request: Request):
+    def _chat_html() -> str:
         html = (static_dir / "chat.html").read_text(encoding="utf-8")
         # aggiunge ?v=<hash> così il browser/CDN scarica la versione nuova
         html = re.sub(
@@ -289,14 +288,34 @@ if static_dir.exists():
             rf'\1?v={ASSET_VERSION}"',
             html,
         )
-        headers = {
-            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-            "Pragma": "no-cache",
-            "Expires": "0",
-        }
+        return html
+
+    CHAT_HEADERS = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0",
+    }
+
+    def _chat_response(request: Request, html: str) -> HTMLResponse:
         if request.method == "HEAD":
-            return HTMLResponse("", headers=headers)
-        return HTMLResponse(html, headers=headers)
+            return HTMLResponse("", headers=CHAT_HEADERS)
+        return HTMLResponse(html, headers=CHAT_HEADERS)
+
+    @app.api_route("/chat", methods=["GET", "HEAD"], response_class=HTMLResponse)
+    async def chat_page(request: Request, web: str = ""):
+        # Se CHAT_URL è impostato (es. il canale Slack), /chat reindirizza lì.
+        # La chat web resta disponibile su /web e su /chat?web=1.
+        if CHAT_URL and web != "1":
+            from fastapi.responses import RedirectResponse
+
+            return RedirectResponse(
+                url=CHAT_URL, status_code=302, headers={"Cache-Control": "no-store"}
+            )
+        return _chat_response(request, _chat_html())
+
+    @app.api_route("/web", methods=["GET", "HEAD"], response_class=HTMLResponse)
+    async def web_chat_page(request: Request):
+        return _chat_response(request, _chat_html())
 
     @app.post("/slack/events")
     async def slack_events(request: Request):

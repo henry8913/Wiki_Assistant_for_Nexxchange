@@ -280,6 +280,9 @@ python -m wiki_assistant.ingest.run_ingest
 
 ### Chat a pagina intera — [wiki-assistant.henrydev.it/chat](https://wiki-assistant.henrydev.it/chat)
 
+> Se `CHAT_URL` è impostato nell'`.env` (es. il canale Slack), `/chat` reindirizza lì.
+> La chat web resta disponibile su `/web` (o `/chat?web=1`), per test, widget e integrazioni future.
+
 La versione principale: una pagina web con sfondo brand Nexxchange, ideale per l'uso quotidiano.
 
 ### Widget fluttuante
