@@ -41,6 +41,7 @@ _bot_user_id = ""
 _workspace_url = "https://slack.com/"
 _seen: set[str] = set()
 _lang_cache: dict[str, str] = {}
+_guided_at: dict[str, float] = {}
 
 _prefs_ready = False
 
@@ -55,6 +56,7 @@ TEXTS = {
         "fbUp": "👍 Utile",
         "fbDown": "👎 Non utile",
         "fbThanks": "✅ Grazie per il feedback!",
+        "onlyChannel": "Rispondo solo nel canale <#{channel}>. Scrivi la tua domanda lì.",
         "fbTitle": "Feedback",
         "fbLabel": "Cosa manca o cosa non torna?",
         "fbSend": "Invia",
@@ -80,6 +82,7 @@ TEXTS = {
         "fbUp": "👍 Useful",
         "fbDown": "👎 Not useful",
         "fbThanks": "✅ Thanks for the feedback!",
+        "onlyChannel": "I only answer in <#{channel}>. Ask your question there.",
         "fbTitle": "Feedback",
         "fbLabel": "What is missing or wrong?",
         "fbSend": "Send",
@@ -105,6 +108,7 @@ TEXTS = {
         "fbUp": "👍 Utile",
         "fbDown": "👎 Pas utile",
         "fbThanks": "✅ Merci pour votre retour !",
+        "onlyChannel": "Je réponds uniquement dans <#{channel}>. Posez votre question là-bas.",
         "fbTitle": "Retour",
         "fbLabel": "Que manque-t-il ou que ne va pas ?",
         "fbSend": "Envoyer",
@@ -130,6 +134,7 @@ TEXTS = {
         "fbUp": "👍 Hilfreich",
         "fbDown": "👎 Nicht hilfreich",
         "fbThanks": "✅ Danke für dein Feedback!",
+        "onlyChannel": "Ich antworte nur in <#{channel}>. Stelle deine Frage dort.",
         "fbTitle": "Feedback",
         "fbLabel": "Was fehlt oder stimmt nicht?",
         "fbSend": "Senden",
@@ -155,6 +160,7 @@ TEXTS = {
         "fbUp": "👍 Nuttig",
         "fbDown": "👎 Niet nuttig",
         "fbThanks": "✅ Bedankt voor je feedback!",
+        "onlyChannel": "Ik antwoord alleen in <#{channel}>. Stel je vraag daar.",
         "fbTitle": "Feedback",
         "fbLabel": "Wat ontbreekt of klopt niet?",
         "fbSend": "Verstuur",
@@ -930,12 +936,28 @@ async def _handle(event: dict) -> None:
     if not channel:
         return
 
-    # Se e' configurato un canale dedicato, l'assistente risponde solo li':
-    # ignora gli altri canali e i messaggi privati (DM).
-    if SLACK_ALLOWED_CHANNEL and channel != SLACK_ALLOWED_CHANNEL:
-        return
-
     kind = event.get("type")
+
+    # Se e' configurato un canale dedicato, l'assistente risponde solo li'.
+    # Altrove (DM o altri canali) manda un messaggio che indirizza al canale,
+    # cosi' nessuno pensa che non funzioni.
+    if SLACK_ALLOWED_CHANNEL and channel != SLACK_ALLOWED_CHANNEL:
+        if kind == "app_mention":
+            lang = detect_language(event.get("text") or "") or "en"
+            await _post(
+                channel,
+                _text(lang, "onlyChannel", channel=SLACK_ALLOWED_CHANNEL),
+                event.get("thread_ts") or event.get("ts"),
+            )
+        elif kind == "message" and event.get("channel_type") == "im":
+            now = time.time()
+            if now - _guided_at.get(user, 0) > 3600:
+                _guided_at[user] = now
+                lang = detect_language(event.get("text") or "") or "en"
+                await _post(
+                    channel, _text(lang, "onlyChannel", channel=SLACK_ALLOWED_CHANNEL)
+                )
+        return
     is_dm = False
     if kind == "app_mention":
         text = _MENTION_RE.sub("", event.get("text") or "").strip()
@@ -994,7 +1016,9 @@ async def _handle_slash(payload: dict) -> None:
                         url,
                         json={
                             "response_type": "ephemeral",
-                            "text": f"Please use the assistant in <#{SLACK_ALLOWED_CHANNEL}>.",
+                            "text": (
+                                f"Please use the assistant in <#{SLACK_ALLOWED_CHANNEL}>."
+                            ),
                         },
                     )
             except Exception:
