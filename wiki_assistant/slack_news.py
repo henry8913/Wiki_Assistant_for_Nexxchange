@@ -265,20 +265,69 @@ def _post(token: str, channel: str, text: str) -> bool:
         return False
 
 
-def notify_release(release: dict) -> bool:
-    """Posta la release nel canale di default (chiamata dall'ingestion).
+def _member_channels() -> list[str]:
+    """Canali in cui il bot e' presente (serve channels:read / groups:read)."""
+    token = SLACK_BOT_TOKEN
+    if not token:
+        return []
+    headers = {"Authorization": f"Bearer {token}"}
+    params = {
+        "types": "public_channel,private_channel",
+        "exclude_archived": "true",
+        "limit": 200,
+    }
+    try:
+        r = httpx.get(
+            "https://slack.com/api/users.conversations",
+            headers=headers, params=params, timeout=20,
+        )
+        data = r.json()
+        if data.get("ok"):
+            return [c["id"] for c in (data.get("channels") or []) if c.get("id")]
+        # fallback: elenco di tutti i canali e filtro dove il bot e' membro
+        r = httpx.get(
+            "https://slack.com/api/conversations.list",
+            headers=headers, params=params, timeout=20,
+        )
+        data = r.json()
+        if data.get("ok"):
+            return [
+                c["id"]
+                for c in (data.get("channels") or [])
+                if c.get("is_member") and c.get("id")
+            ]
+        print(f"[slack] notifica release: {data.get('error')}", flush=True)
+    except Exception as exc:
+        print(f"[slack] notifica release: {exc}", flush=True)
+    return []
 
-    Messaggio in inglese (il canale e' internazionale), bandiere per lingua.
-    Ritorna True se il messaggio e' stato inviato.
+
+def notify_release(release: dict) -> bool:
+    """Posta la release in TUTTI i canali dove c'e' il bot (chiamata dall'ingestion).
+
+    Messaggio in inglese (i canali sono internazionali), bandiere per lingua.
+    Ritorna True se il messaggio e' stato inviato ad almeno un canale.
     """
     token = SLACK_BOT_TOKEN
-    channel = SLACK_NEWS_CHANNEL or SLACK_HOME_CHANNEL
-    if not token or not channel or not release:
+    if not token or not release:
         return False
     if not release_items(release):
         return False
+
+    channels = _member_channels()
+    if not channels:
+        fallback = SLACK_NEWS_CHANNEL or SLACK_HOME_CHANNEL
+        if fallback:
+            channels = [fallback]
+    if not channels:
+        return False
+
     text = "📣 *Wiki updated*\n" + render_release(release, "en", latest=False)
-    ok = True
-    for part in _split(text):
-        ok = _post(token, channel, part) and ok
-    return ok
+    parts = _split(text)
+    ok_any = False
+    for channel in channels:
+        ok = True
+        for part in parts:
+            ok = _post(token, channel, part) and ok
+        ok_any = ok_any or ok
+    return ok_any
