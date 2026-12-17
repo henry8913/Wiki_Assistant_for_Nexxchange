@@ -13,6 +13,47 @@ BASE_URL = "https://www.nexxchange.com"
 B2B_URL = "https://b2b.nexxchange.com"
 HENRYDEV_URL = "https://henrydev.it/"
 GITHUB_URL = "https://github.com/henry8913"
+LINKEDIN_URL = "https://www.linkedin.com/in/henry-g-full-web-stack-developer/"
+# LinkedIn blocca i bot (HTTP 999): il contenuto del profilo pubblico e' stato
+# letto dal browser e viene conservato qui come istantanea.
+LINKEDIN_TEXT = """Profilo LinkedIn di Henry Grecchi — https://www.linkedin.com/in/henry-g-full-web-stack-developer/
+Nome: Henry Grecchi (He/Him)
+Titolo (headline): Software Developer | .NET & Full Stack MERN <React • Node.js • MongoDB />
+Località: Italia
+Sito web: henrydev.it
+Lingua del profilo: Italiano
+
+Esperienza:
+- Software Developer | .NET & Full Stack MERN <React • Node.js • MongoDB /> presso Nexxchange
+  Periodo: marzo 2026 — presente (10 mesi)
+  Località: Italia
+  Competenze: Progettazione software, Settore software e altre 3 competenze
+
+Formazione:
+- EPICODE Institute of Technology — Full Stack Web Developer
+  Periodo: ottobre 2024 — giugno 2025
+  Il mio viaggio nel mondo dello sviluppo web è iniziato con una formazione intensiva che mi ha fornito una solida base nei linguaggi e strumenti essenziali. Progetti pratici applicati in contesti reali, best practice di sviluppo, collaborazione e comunicazione efficace in team.
+  Competenze: Frontend: React, DOM, AJAX, Bootstrap; Linguaggi & Core: JavaScript, ES6, Python, HTML5, CSS3; Backend: Node.js, Express, API; Database: MongoDB; Strumenti: VS Code, GIT.
+
+Competenze (skills): Conoscenza del settore; Sviluppo Web; Settore software; Tecnologie Web; Ingegneria; Progettazione software.
+
+Informazioni (About):
+Sviluppatore software inserito in un contesto aziendale internazionale, specializzato nello sviluppo di soluzioni applicative in ambiente Microsoft .NET. Gestisco l'intero ciclo di vita del software, dall'integrazione di API REST alla gestione di database SQL Server, utilizzando C# e Visual Studio.
+Parallelamente, porto avanti una forte specializzazione nello stack MERN (React, Node.js, Express, MongoDB) per la creazione di applicazioni web moderne e responsive. La mia forza è l'unione tra queste competenze tecniche e oltre dieci anni di esperienza a contatto con il pubblico, sviluppando competenze comunicative e commerciali, capacità di comprendere le esigenze dei clienti e di collaborare efficacemente con team multidisciplinari e stakeholder.
+Aree di competenza e specializzazione:
+- Sviluppo Web & MVP: progettazione di interfacce reattive e applicazioni full-stack con Node.js.
+- Architettura Backend & API: sviluppo e consumo di API REST con focus sulla gestione efficiente di basi dati (SQL Server e NoSQL).
+- Sistemi Enterprise: manutenzione ed evoluzione di feature su sistemi complessi in ambiente .NET e JavaScript.
+Appassionato di soluzioni digitali che uniscono efficienza tecnica e obiettivi di business, con un approccio orientato alla risoluzione dei problemi e alla collaborazione proattiva in team multidisciplinari.
+
+Progetti in evidenza:
+- RMI Made in Italy (Capstone Project): piattaforma full stack dedicata al restauro e alla personalizzazione di auto d'epoca italiane; frontend React 18, Vite, Tailwind CSS, Framer Motion; backend Node.js, Express, MongoDB, JWT, Stripe, SendGrid; assistente AI HenryAI con Flask, Python, OpenRouter API, MongoDB; catalogo interattivo, configuratore, prenotazione test drive, carrello, area utente, newsletter.
+- henrydev.it — portfolio personale "Full Stack Developer (.NET & MERN)"
+- GitHub henry8913 — https://github.com/henry8913"""
+
+
+def _linkedin_text() -> str:
+    return LINKEDIN_TEXT.strip()
 VISITED = set()
 MAX_PAGES = 30
 MAX_B2B_PAGES = 60
@@ -105,6 +146,8 @@ def _page_title(url: str) -> str:
         return "Henry Dev — Portfolio di Henry Grecchi"
     if url.startswith(GITHUB_URL):
         return "GitHub — henry8913 (Henry Grecchi)"
+    if url.startswith("https://www.linkedin.com/in/henry"):
+        return "LinkedIn — Henry Grecchi"
     if url.startswith(B2B_URL):
         path = url.replace(B2B_URL, "").strip("/").replace("/", " — ")
         return f"B2B — {path or 'Home'}"
@@ -282,6 +325,11 @@ def ingest_website(force: bool = False) -> int:
         pages.append((HENRYDEV_URL, henry_text))
     else:
         print("  skipped")
+
+    print("\n== linkedin.com/in/henry-g-full-web-stack-developer ==")
+    linkedin_text = _linkedin_text()
+    print(f"  ok ({len(linkedin_text)} chars)")
+    pages.append((LINKEDIN_URL, linkedin_text))
 
     print("\n== github.com/henry8913 ==")
     github_text = _github_text()
