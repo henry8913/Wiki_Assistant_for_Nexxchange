@@ -53,7 +53,7 @@ _prefs_ready = False
 TEXTS = {
     "it": {
         "langSet": "✅ Lingua impostata: *{code}*",
-        "langUsage": "Lingua attuale: *{current}*. Uso: `/wiki-lingua it|en|fr|de|nl`",
+        "langUsage": "Lingua attuale: *{current}*. Uso: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Note di rilascio*",
         "noNews": "Nessuna novità recente.",
         "images": "🖼️ Screenshot dal wiki",
@@ -84,12 +84,12 @@ TEXTS = {
         "langLabel": "Scegli la lingua",
         "newChat": "🆕 *Nuova conversazione* — scrivi la tua domanda rispondendo in questo thread. Le altre conversazioni restano separate.",
         "newChatChannel": "Per una nuova conversazione qui, scrivimi in un nuovo messaggio (creo un thread).",
-        "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio\n\n📂 Codice: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
+        "help": "📖 *Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl, auto)\n• `/wiki-news` — note di rilascio\n• `/wiki-help` — questo messaggio\n\n💡 Nei thread scrivi i comandi senza `/` (es. `wiki-lang it`, `wiki-news`).\n\n📂 Codice: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
         "welcome": "👋 Ciao! Sono il *Wiki Assistant*: rispondo usando il manuale GolfSuite, cito sempre la pagina e ti mostro gli screenshot.\n\nScrivi una domanda qui, oppure menzionami in un canale.\n\n*Comandi*\n• `/wiki-new` — nuova conversazione\n• `/wiki-lang de` — lingua (it, en, fr, de, nl)\n• `/wiki-news` — note di rilascio\n\n📂 Codice: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
     },
     "en": {
         "langSet": "✅ Language set: *{code}*",
-        "langUsage": "Current language: *{current}*. Usage: `/wiki-lingua it|en|fr|de|nl`",
+        "langUsage": "Current language: *{current}*. Usage: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Release notes*",
         "noNews": "No recent updates.",
         "images": "🖼️ Screenshots from the wiki",
@@ -120,12 +120,12 @@ TEXTS = {
         "langLabel": "Choose the language",
         "newChat": "🆕 *New conversation* — ask your question by replying in this thread. Other conversations stay separate.",
         "newChatChannel": "For a new conversation here, mention me in a new message (I'll open a thread).",
-        "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl, auto)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
+        "help": "📖 *Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl, auto)\n• `/wiki-news` — release notes\n• `/wiki-help` — this message\n\n💡 In threads, type commands without `/` (e.g. `wiki-lang it`, `wiki-news`).\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
         "welcome": "👋 Hi! I'm the *Wiki Assistant*: I answer from the GolfSuite manual, always cite the page and show the screenshots.\n\nAsk a question here, or mention me in a channel.\n\n*Commands*\n• `/wiki-new` — new conversation\n• `/wiki-lang de` — language (it, en, fr, de, nl, auto)\n• `/wiki-news` — release notes\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
     },
     "fr": {
         "langSet": "✅ Langue définie : *{code}*",
-        "langUsage": "Langue actuelle : *{current}*. Utilisation : `/wiki-lingua it|en|fr|de|nl`",
+        "langUsage": "Langue actuelle : *{current}*. Utilisation : `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Notes de version*",
         "noNews": "Aucune nouveauté récente.",
         "images": "🖼️ Captures d'écran du wiki",
@@ -156,12 +156,12 @@ TEXTS = {
         "langLabel": "Choisissez la langue",
         "newChat": "🆕 *Nouvelle conversation* — posez votre question en répondant dans ce fil. Les autres conversations restent séparées.",
         "newChatChannel": "Pour une nouvelle conversation ici, mentionnez-moi dans un nouveau message.",
-        "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message\n\n📂 Code : <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
+        "help": "📖 *Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl, auto)\n• `/wiki-news` — notes de version\n• `/wiki-help` — ce message\n\n💡 Dans les fils, tapez les commandes sans `/` (ex. `wiki-lang it`, `wiki-news`).\n\n📂 Code : <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
         "welcome": "👋 Bonjour ! Je suis le *Wiki Assistant* : je réponds à partir du manuel GolfSuite, je cite toujours la page et j'affiche les captures.\n\nPosez votre question ici, ou mentionnez-moi dans un canal.\n\n*Commandes*\n• `/wiki-new` — nouvelle conversation\n• `/wiki-lang de` — langue (it, en, fr, de, nl)\n• `/wiki-news` — notes de version\n\n📂 Code : <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
     },
     "de": {
         "langSet": "✅ Sprache gesetzt: *{code}*",
-        "langUsage": "Aktuelle Sprache: *{current}*. Verwendung: `/wiki-lingua it|en|fr|de|nl`",
+        "langUsage": "Aktuelle Sprache: *{current}*. Verwendung: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Versionshinweise*",
         "noNews": "Keine neuen Änderungen.",
         "images": "🖼️ Screenshots aus dem Wiki",
@@ -192,12 +192,12 @@ TEXTS = {
         "langLabel": "Sprache wählen",
         "newChat": "🆕 *Neue Unterhaltung* — stelle deine Frage als Antwort in diesem Thread. Die anderen Unterhaltungen bleiben getrennt.",
         "newChatChannel": "Für eine neue Unterhaltung hier: erwähne mich in einer neuen Nachricht.",
-        "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
+        "help": "📖 *Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl, auto)\n• `/wiki-news` — Versionshinweise\n• `/wiki-help` — diese Nachricht\n\n💡 In Threads Befehle ohne `/` schreiben (z. B. `wiki-lang it`, `wiki-news`).\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
         "welcome": "👋 Hallo! Ich bin der *Wiki Assistant*: ich antworte aus dem GolfSuite-Handbuch, zitiere immer die Seite und zeige die Screenshots.\n\nStelle deine Frage hier oder erwähne mich in einem Kanal.\n\n*Befehle*\n• `/wiki-new` — neue Unterhaltung\n• `/wiki-lang de` — Sprache (it, en, fr, de, nl)\n• `/wiki-news` — Versionshinweise\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
     },
     "nl": {
         "langSet": "✅ Taal ingesteld: *{code}*",
-        "langUsage": "Huidige taal: *{current}*. Gebruik: `/wiki-lingua it|en|fr|de|nl`",
+        "langUsage": "Huidige taal: *{current}*. Gebruik: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Releaseopmerkingen*",
         "noNews": "Geen recente wijzigingen.",
         "images": "🖼️ Screenshots uit de wiki",
@@ -228,7 +228,7 @@ TEXTS = {
         "langLabel": "Kies de taal",
         "newChat": "🆕 *Nieuw gesprek* — stel je vraag door in deze thread te antwoorden. Andere gesprekken blijven gescheiden.",
         "newChatChannel": "Voor een nieuw gesprek hier: noem mij in een nieuw bericht.",
-        "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
+        "help": "📖 *Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl, auto)\n• `/wiki-news` — releaseopmerkingen\n• `/wiki-help` — dit bericht\n\n💡 Typ in threads commando's zonder `/` (bijv. `wiki-lang it`, `wiki-news`).\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
         "welcome": "👋 Hoi! Ik ben de *Wiki Assistant*: ik antwoord uit de GolfSuite-handleiding, citeer altijd de pagina en toon de screenshots.\n\nStel je vraag hier, of noem mij in een kanaal.\n\n*Commando's*\n• `/wiki-new` — nieuw gesprek\n• `/wiki-lang de` — taal (it, en, fr, de, nl)\n• `/wiki-news` — releaseopmerkingen\n\n📂 Code: <https://github.com/henry8913/Wiki_Assistant_for_Nexxchange|GitHub>",
     },
 }
@@ -1035,6 +1035,65 @@ async def _publish_home(user_id: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Comandi scritti come messaggio (dentro i thread Slack non accetta "/comando")
+# ---------------------------------------------------------------------------
+_CMD_RE = re.compile(r"^\s*/?(wiki-[a-zàèéìòù]+)(?:\s+(.*))?$", re.IGNORECASE)
+
+
+async def _handle_text_command(
+    text: str, channel: str, thread_ts: str | None, user: str, lang: str
+) -> bool:
+    """Esegue un comando scritto come messaggio (es. `wiki-lang it`).
+
+    Nessun effetto se il testo non è un comando (ritorna False). I comandi
+    nativi con `/` non funzionano nei thread: qui accettiamo anche senza slash.
+    """
+    match = _CMD_RE.match(text or "")
+    if not match:
+        return False
+    name = match.group(1).lower()
+    arg = (match.group(2) or "").strip().lower()
+    lang = lang or "en"
+
+    if name in ("wiki-lang", "wiki-lingua"):
+        if arg == "auto":
+            set_pref(user, "")
+            _lang_cache.pop(user, None)
+            await _post(channel, _text(lang, "langSet", code="AUTO"), thread_ts)
+        else:
+            code = arg[:2]
+            if code in SUPPORTED_LANGS:
+                set_pref(user, code)
+                _lang_cache.pop(user, None)
+                await _post(channel, _text(code, "langSet", code=code.upper()), thread_ts)
+            else:
+                current = (get_pref(user) or "auto").upper()
+                await _post(channel, _text(lang, "langUsage", current=current), thread_ts)
+        return True
+
+    if name in ("wiki-help", "wiki-aiuto"):
+        await _post(channel, _text("en", "help"), thread_ts)
+        return True
+
+    if name in ("wiki-new", "wiki-nuova"):
+        await _post(channel, _text(lang, "newChatChannel"), thread_ts)
+        return True
+
+    if name in ("wiki-news", "wiki-novita"):
+        from wiki_assistant.slack_news import build_box, real_releases
+
+        releases = real_releases(100)
+        if not releases:
+            await _post(channel, _text(lang, "noNews"), thread_ts)
+            return True
+        box_text, blocks = build_box(lang, releases, str(releases[0].get("ts") or ""))
+        await _post(channel, box_text, thread_ts, blocks)
+        return True
+
+    return False
+
+
+# ---------------------------------------------------------------------------
 # Eventi
 # ---------------------------------------------------------------------------
 async def _handle(event: dict) -> None:
@@ -1118,6 +1177,9 @@ async def _handle(event: dict) -> None:
     if kind == "app_mention":
         text = _MENTION_RE.sub("", event.get("text") or "").strip()
         thread = event.get("thread_ts") or event.get("ts")
+        cmd_lang = get_pref(user) or _last_lang.get(user) or await _user_lang(user) or "en"
+        if await _handle_text_command(text, channel, thread, user, cmd_lang):
+            return
         session = f"slack:{channel}:{thread}"
         register_thread(channel, thread)
     elif kind == "message" and event.get("channel_type") in ("channel", "group"):
@@ -1128,6 +1190,11 @@ async def _handle(event: dict) -> None:
         text = (event.get("text") or "").strip()
         if _bot_user_id and f"<@{_bot_user_id}>" in text:
             return  # lo gestisce app_mention
+        # Comandi scritti nel thread (es. `wiki-lang it`): senza "/" perche'
+        # Slack non accetta gli slash command dentro le conversazioni.
+        cmd_lang = get_pref(user) or _last_lang.get(user) or await _user_lang(user) or "en"
+        if await _handle_text_command(text, channel, thread, user, cmd_lang):
+            return
         session = f"slack:{channel}:{thread}"
     elif kind == "app_home_opened":
         if event.get("tab") != "messages" or is_welcomed(user):
