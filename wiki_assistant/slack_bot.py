@@ -1148,10 +1148,12 @@ async def _handle(event: dict) -> None:
         if user == _bot_user_id:
             return
         lang = get_pref(user) or await _user_lang(user) or "en"
-        await _post(
-            channel,
-            _text(lang, "memberWelcome", user=user) + "\n\n" + _text(lang, "help"),
-        )
+        # Stesso messaggio della scheda Home dell'app: piu' chiaro per chi entra.
+        text = _text(lang, "homeIntro", user=user)
+        if SLACK_HOME_CHANNEL:
+            text += "\n\n" + _text(lang, "homeHow", channel=f"<#{SLACK_HOME_CHANNEL}>")
+        text += "\n\n" + _text(lang, "help")
+        await _post(channel, text)
         return
 
     if not SLACK_DM_ENABLED:
