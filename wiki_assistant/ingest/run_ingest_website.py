@@ -437,18 +437,21 @@ def ingest_website(force: bool = False) -> int:
     updated = _insert_into_kb(kb, pages, force=force)
     # "14 pagine" erano le 14 varianti di lingua della stessa pagina: conto
     # le pagine logiche (senza ?setlang=xx).
-    # Fonti "dietro le quinte" (GitHub/repo, henrydev.it, LinkedIn): si
-    # aggiornano in KB ma NON contano tra le modifiche, così l'assistente resta
-    # allineato senza generare release/notifiche che non interessano ai clienti.
-    private_sources = (GITHUB_URL, HENRYDEV_URL, LINKEDIN_URL)
-    counted = [u for u in updated if not u.startswith(private_sources)]
-    inserted = len({_logical_url(u) for u in counted})
+    # Tutte le fonti web (www/b2b nexxchange, henrydev.it, GitHub, LinkedIn)
+    # si aggiornano in KB "dietro le quinte": l'assistente resta sempre
+    # allineato, ma non contano nelle release/notifiche ai canali. Le release
+    # nascono solo dalle modifiche del wiki Confluence.
+    refreshed = len({_logical_url(u) for u in updated})
+    inserted = 0
 
     # URLs that are no longer crawled must not stay in the knowledge base.
     if pages:
         prune_orphan_website({url for url, _ in pages})
 
-    print(f"\n✅ Website: {inserted} pagine aggiornate/inserite su {len(pages)}.")
+    print(
+        f"\n✅ Website: {refreshed} pagine aggiornate/inserite su {len(pages)} "
+        "(dietro le quinte, non conteggiate nella release)."
+    )
     return inserted
 
 
