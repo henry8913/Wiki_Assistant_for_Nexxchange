@@ -1,5 +1,7 @@
 import hashlib
+import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -109,6 +111,118 @@ def _stored_hash(kb, url: str):
     except Exception:
         pass
     return None
+
+
+def _vectors_table(conn) -> str:
+    from sqlalchemy import text
+
+    schema = conn.execute(
+        text(
+            "SELECT table_schema FROM information_schema.tables "
+            "WHERE table_name = 'wiki_knowledge_vectors' "
+            "ORDER BY CASE WHEN table_schema = 'ai' THEN 0 ELSE 1 END LIMIT 1"
+        )
+    ).scalar()
+    return f'"{schema}"."wiki_knowledge_vectors"' if schema else "wiki_knowledge_vectors"
+
+
+def _stored_hash_light(conn, url: str):
+    """Hash già salvato in KB per un URL (senza caricare modelli/embeddings)."""
+    from sqlalchemy import text
+
+    table = _vectors_table(conn)
+    row = conn.execute(
+        text(
+            f"SELECT meta_data->>'content_hash' FROM {table} "
+            "WHERE meta_data @> CAST(:m AS jsonb) LIMIT 1"
+        ),
+        {"m": json.dumps({"type": "website", "source_url": url})},
+    ).fetchone()
+    return row[0] if row else None
+
+
+def _fetch_page(url: str):
+    """ scarica una pagina: ritorna (url, testo, link interni). """
+    try:
+        resp = httpx.get(url, timeout=15, headers=HEADERS, follow_redirects=True)
+        resp.raise_for_status()
+        soup = BeautifulSoup(resp.text, "lxml")
+        links = []
+        for link in soup.find_all("a", href=True):
+            href = link["href"]
+            if href.startswith("http"):
+                links.append(href)
+        for tag in soup(["script", "style", "nav", "footer", "header", "aside"]):
+            tag.decompose()
+        return url, soup.get_text(separator="\n", strip=True), links
+    except Exception:
+        return url, None, []
+
+
+def _crawl_parallel(start_url: str, base_domain: str, max_pages: int):
+    """Crawl veloce e silenzioso (per il controllo del poller)."""
+    visited = {start_url}
+    pages = []
+    batch = [start_url]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        while batch and len(pages) < max_pages:
+            results = list(pool.map(_fetch_page, batch))
+            nxt = []
+            for url, txt, links in results:
+                if txt and len(txt.strip()) >= 100:
+                    pages.append((url, txt))
+                for full in links:
+                    if base_domain not in full or "#" in full:
+                        continue
+                    if full in visited or full in nxt:
+                        continue
+                    nxt.append(full)
+            batch = nxt[: max_pages - len(pages)]
+            visited.update(batch)
+            if not batch:
+                break
+    return pages[:max_pages]
+
+
+def external_sources_changed() -> bool:
+    """True se sito/portfolio/GitHub sono cambiati rispetto alla knowledge base.
+
+    Controllo in sola lettura (non scrive nulla), usato dal poller ogni 8-30 min.
+    """
+    def collect():
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_www = pool.submit(_crawl_parallel, BASE_URL, BASE_URL, MAX_PAGES)
+            f_b2b = pool.submit(_crawl_parallel, B2B_URL, B2B_URL, MAX_B2B_PAGES)
+            f_henry = pool.submit(_henrydev_text)
+            f_github = pool.submit(_github_text)
+            pages = list(f_www.result()) + list(f_b2b.result())
+            henry_text = f_henry.result()
+            github_text = f_github.result()
+        if henry_text:
+            pages.append((HENRYDEV_URL, henry_text))
+        if github_text:
+            pages.append((GITHUB_URL, github_text))
+        return pages
+
+    try:
+        from sqlalchemy import create_engine
+
+        from wiki_assistant.config import DATABASE_URL
+
+        pages = collect()
+        engine = create_engine(DATABASE_URL)
+        try:
+            with engine.connect() as conn:
+                for url, txt in pages:
+                    if _stored_hash_light(conn, url) != _text_hash(txt):
+                        print(f"  [check] cambiata: {url}", flush=True)
+                        return True
+        finally:
+            engine.dispose()
+        return False
+    except Exception as exc:
+        print(f"  ⚠ controllo siti: {exc}", flush=True)
+        return False
 
 
 def _logical_url(url: str) -> str:

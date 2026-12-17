@@ -42,11 +42,16 @@ def save_last_run(ts: float) -> None:
         pass
 
 
-def recent_changes_count() -> int:
-    """Quante pagine sono cambiate nella finestra di osservazione (1 API call)."""
-    since = time.strftime(
-        "%Y-%m-%d %H:%M", time.gmtime(time.time() - POLL_LOOKBACK_HOURS * 3600)
-    )
+def recent_changes_count(since_ts: float | None = None) -> int:
+    """Quante pagine sono cambiate nella finestra di osservazione (1 API call).
+
+    Se since_ts è indicato (es. ultima formazione) conta solo le modifiche
+    successive, così non si riattiva per pagine già ingerite.
+    """
+    floor = time.time() - POLL_LOOKBACK_HOURS * 3600
+    if since_ts:
+        floor = max(floor, since_ts)
+    since = time.strftime("%Y-%m-%d %H:%M", time.gmtime(floor))
     cql = f'type=page and lastmodified > "{since}"'
     with httpx.Client(headers=_auth_header(), timeout=30) as client:
         response = client.get(

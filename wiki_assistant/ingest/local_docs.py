@@ -43,6 +43,49 @@ def _stored_hash(kb, source_file: str):
     return None
 
 
+def local_pdfs_changed(directory: Path = DEFAULT_DIR) -> bool:
+    """True se un PDF locale è nuovo/modificato/rimosso rispetto alla KB."""
+    import json
+
+    from sqlalchemy import create_engine, text
+
+    from wiki_assistant.config import DATABASE_URL
+
+    directory = Path(directory)
+    if not directory.exists():
+        return False
+    pdfs = sorted(directory.glob("*.pdf"))
+    current = {p.name: _file_hash(p) for p in pdfs}
+    try:
+        engine = create_engine(DATABASE_URL)
+        try:
+            with engine.connect() as conn:
+                schema = conn.execute(
+                    text(
+                        "SELECT table_schema FROM information_schema.tables "
+                        "WHERE table_name = 'wiki_knowledge_vectors' "
+                        "ORDER BY CASE WHEN table_schema = 'ai' THEN 0 ELSE 1 END LIMIT 1"
+                    )
+                ).scalar()
+                table = f'"{schema}"."wiki_knowledge_vectors"' if schema else "wiki_knowledge_vectors"
+                rows = conn.execute(
+                    text(
+                        f"SELECT meta_data->>'source_file', meta_data->>'file_hash' FROM {table} "
+                        "WHERE meta_data @> CAST(:m AS jsonb)"
+                    ),
+                    {"m": json.dumps({"type": "local_pdf"})},
+                ).fetchall()
+        finally:
+            engine.dispose()
+        stored = {r[0]: r[1] for r in rows if r[0]}
+        if set(stored) != set(current):
+            return True
+        return any(stored.get(name) != h for name, h in current.items())
+    except Exception as exc:
+        print(f"  ⚠ controllo PDF locali: {exc}", flush=True)
+        return False
+
+
 def ingest_local_pdfs(directory: Path = DEFAULT_DIR, force: bool = False) -> list[str]:
     """Ingest every PDF in ``directory`` into the knowledge base.
 

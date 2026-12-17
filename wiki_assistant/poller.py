@@ -44,9 +44,12 @@ def main() -> None:
         print("[poller] credenziali Confluence assenti: poller disattivato", flush=True)
         return
 
+    from wiki_assistant.ingest.local_docs import local_pdfs_changed
+    from wiki_assistant.ingest.run_ingest_website import external_sources_changed
+
     print(
         f"[poller] attivo: prossimo controllo randomico tra {POLL_MIN_MINUTES} e "
-        f"{POLL_MAX_MINUTES} minuti (finestra {POLL_LOOKBACK_HOURS}h)",
+        f"{POLL_MAX_MINUTES} minuti (Confluence, siti, portfolio, GitHub, PDF)",
         flush=True,
     )
 
@@ -61,14 +64,28 @@ def main() -> None:
         if time.time() < next_run_ts():
             continue
 
-        try:
-            changed = recent_changes_count()
-        except Exception as exc:
-            print(f"[poller] errore nel controllo: {exc}", flush=True)
-            _schedule_next()
-            continue
+        reasons: list[str] = []
 
-        if not changed:
+        try:
+            changed = recent_changes_count(last_run_ts() or None)
+            if changed:
+                reasons.append(f"{changed} pagine Confluence")
+        except Exception as exc:
+            print(f"[poller] errore nel controllo Confluence: {exc}", flush=True)
+
+        try:
+            if external_sources_changed():
+                reasons.append("siti web / portfolio / GitHub")
+        except Exception as exc:
+            print(f"[poller] errore nel controllo siti: {exc}", flush=True)
+
+        try:
+            if local_pdfs_changed():
+                reasons.append("PDF locali")
+        except Exception as exc:
+            print(f"[poller] errore nel controllo PDF locali: {exc}", flush=True)
+
+        if not reasons:
             minutes = _schedule_next()
             print(f"[poller] nessuna modifica, prossimo controllo tra {minutes} min", flush=True)
             continue
@@ -78,8 +95,7 @@ def main() -> None:
             _schedule_next()
             continue
 
-        print(f"[poller] {changed} pagine modificate: avvio formazione", flush=True)
-        save_last_run(time.time())
+        print(f"[poller] modifiche rilevate ({', '.join(reasons)}): avvio formazione", flush=True)
         started = time.time()
         try:
             subprocess.run(
