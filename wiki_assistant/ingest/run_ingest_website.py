@@ -85,9 +85,18 @@ def _stored_hash(kb, url: str):
     return None
 
 
-def _insert_into_kb(pages: list, force: bool = False) -> int:
+def _logical_url(url: str) -> str:
+    """La stessa pagina in lingue diverse (?setlang=xx) conta una volta sola."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "setlang"]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", urlencode(query), ""))
+
+
+def _insert_into_kb(pages: list, force: bool = False) -> list[str]:
     kb = get_wiki_knowledge()
-    inserted = 0
+    updated: list[str] = []
     for url, text in pages:
         title = url.replace(BASE_URL, "").strip("/").replace("/", " — ") or "Home"
         content_hash = _text_hash(text)
@@ -113,15 +122,18 @@ def _insert_into_kb(pages: list, force: bool = False) -> int:
             },
             skip_if_exists=True,
         )
-        inserted += 1
-    return inserted
+        updated.append(url)
+    return updated
 
 
 def ingest_website(force: bool = False) -> int:
     print(f"\n=== Crawl Nexxchange website (max {MAX_PAGES} pages) ===\n")
     pages = _crawl(BASE_URL, BASE_URL, MAX_PAGES)
     print(f"\nCrawled {len(pages)} pages, inserting into knowledge base...")
-    inserted = _insert_into_kb(pages, force=force)
+    updated = _insert_into_kb(pages, force=force)
+    # "14 pagine" erano le 14 varianti di lingua della stessa pagina: conto
+    # le pagine logiche (senza ?setlang=xx).
+    inserted = len({_logical_url(u) for u in updated})
 
     # URLs that are no longer crawled must not stay in the knowledge base.
     if pages:

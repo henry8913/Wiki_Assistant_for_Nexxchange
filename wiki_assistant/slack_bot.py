@@ -23,6 +23,7 @@ from sqlalchemy import create_engine, text
 from wiki_assistant.agent import get_agent
 from wiki_assistant.changelog import recent_releases
 from wiki_assistant.config import (
+    CHAT_URL,
     DATABASE_URL,
     PUBLIC_BASE_URL,
     SLACK_ALLOWED_CHANNEL,
@@ -63,6 +64,10 @@ TEXTS = {
         "newsPdfs": '📄 PDF: {names}',
         "newsWebsite": '🌐 Sito web aggiornato ({n} pagine)',
         "memberWelcome": "👋 Benvenuto/a <@{user}>! Per fare una domanda qui, scrivi *@Wiki Assistant* + la domanda (digita `@Wiki` e scegli l'assistente dalla lista).",
+        "homeIntro": "Ciao <@{user}>! 👋 Sono il *Wiki Assistant*: rispondo dal manuale GolfSuite, cito sempre la pagina e mostro gli screenshot. Posso leggere anche immagini e file (PDF, Excel, Word, testo).",
+        "homeHow": "Per fare una domanda, menziona *@Wiki Assistant* in un canale — ad esempio in {channel} o in qualsiasi canale dove sono presente.",
+        "homeBtn": "💬 Vai a {channel_name}",
+        "homeUse": "Per fare una domanda, scrivimi in un canale (non in DM).",
         "dmHowTo": 'Per fare una domanda nel canale, menziona *@Wiki Assistant* (digita `@Wiki` e sceglilo dalla lista).',
         "dmIntro": 'Ciao! 👋 Rispondo in <#{channel}> — clicca il nome e scrivi la tua domanda lì.',
         "dmDisabled": "Ciao! 👋 Scrivimi in un canale, ti rispondo lì.",
@@ -95,6 +100,10 @@ TEXTS = {
         "newsPdfs": '📄 PDF: {names}',
         "newsWebsite": '🌐 Website updated ({n} pages)',
         "memberWelcome": '👋 Welcome <@{user}>! To ask a question here, type *@Wiki Assistant* + your question (type `@Wiki` and pick the assistant from the list).',
+        "homeIntro": "Hi <@{user}>! 👋 I'm the *Wiki Assistant*: I answer from the GolfSuite manual, always cite the page and show the screenshots. I can also read images and files (PDF, Excel, Word, text).",
+        "homeHow": "To ask a question, mention *@Wiki Assistant* in a channel — for example in {channel} or any channel where I'm present.",
+        "homeBtn": "💬 Go to {channel_name}",
+        "homeUse": "To ask a question, write to me in a channel (not in DMs).",
         "dmIntro": "Hi! 👋 I answer in <#{channel}> — click the name and ask your question there.",
         "dmHowTo": "To ask in the channel, mention *@Wiki Assistant* (type `@Wiki` and pick it from the list).",
         "dmDisabled": "Hi! 👋 Write to me in a channel, I'll answer there.",
@@ -127,6 +136,10 @@ TEXTS = {
         "newsPdfs": '📄 PDF : {names}',
         "newsWebsite": '🌐 Site web mis à jour ({n} pages)',
         "memberWelcome": "👋 Bienvenue <@{user}> ! Pour poser une question ici, écrivez *@Wiki Assistant* + votre question (tapez `@Wiki` et choisissez l'assistant).",
+        "homeIntro": "Bonjour <@{user}> ! 👋 Je suis le *Wiki Assistant* : je réponds à partir du manuel GolfSuite, je cite toujours la page et j'affiche les captures. Je peux aussi lire des images et des fichiers (PDF, Excel, Word, texte).",
+        "homeHow": "Pour poser une question, mentionnez *@Wiki Assistant* dans un canal — par exemple dans {channel} ou dans n'importe quel canal où je suis présent.",
+        "homeBtn": "💬 Aller à {channel_name}",
+        "homeUse": "Pour poser une question, écrivez-moi dans un canal (pas en DM).",
         "dmHowTo": 'Pour poser une question dans le canal, mentionnez *@Wiki Assistant* (tapez `@Wiki` et choisissez-le dans la liste).',
         "dmIntro": 'Bonjour ! 👋 Je réponds dans <#{channel}> — cliquez sur le nom et posez votre question là-bas.',
         "dmDisabled": "Bonjour ! 👋 Écrivez-moi dans un canal, je réponds là-bas.",
@@ -159,6 +172,10 @@ TEXTS = {
         "newsPdfs": '📄 PDFs: {names}',
         "newsWebsite": '🌐 Website aktualisiert ({n} Seiten)',
         "memberWelcome": '👋 Willkommen <@{user}>! Um hier eine Frage zu stellen, schreibe *@Wiki Assistant* + deine Frage (tippe `@Wiki` und wähle den Assistenten).',
+        "homeIntro": "Hallo <@{user}>! 👋 Ich bin der *Wiki Assistant*: ich antworte aus dem GolfSuite-Handbuch, zitiere immer die Seite und zeige die Screenshots. Ich kann auch Bilder und Dateien lesen (PDF, Excel, Word, Text).",
+        "homeHow": "Um eine Frage zu stellen, erwähne *@Wiki Assistant* in einem Kanal — zum Beispiel in {channel} oder in jedem Kanal, in dem ich präsent bin.",
+        "homeBtn": "💬 Zu {channel_name}",
+        "homeUse": "Um eine Frage zu stellen, schreib mir in einem Kanal (nicht per DM).",
         "dmHowTo": 'Um im Kanal zu fragen, erwähne *@Wiki Assistant* (tippe `@Wiki` und wähle ihn aus der Liste).',
         "dmIntro": 'Hallo! 👋 Ich antworte in <#{channel}> — klick auf den Namen und stell deine Frage dort.',
         "dmDisabled": "Hallo! 👋 Schreib mir in einem Kanal, ich antworte dort.",
@@ -191,6 +208,10 @@ TEXTS = {
         "newsPdfs": "📄 PDF's: {names}",
         "newsWebsite": "🌐 Website bijgewerkt ({n} pagina's)",
         "memberWelcome": '👋 Welkom <@{user}>! Om hier een vraag te stellen, typ *@Wiki Assistant* + je vraag (typ `@Wiki` en kies de assistent).',
+        "homeIntro": "Hoi <@{user}>! 👋 Ik ben de *Wiki Assistant*: ik antwoord uit de GolfSuite-handleiding, citeer altijd de pagina en toon de screenshots. Ik kan ook afbeeldingen en bestanden lezen (PDF, Excel, Word, tekst).",
+        "homeHow": "Om een vraag te stellen, noem *@Wiki Assistant* in een kanaal — bijvoorbeeld in {channel} of in elk kanaal waar ik aanwezig ben.",
+        "homeBtn": "💬 Ga naar {channel_name}",
+        "homeUse": "Om een vraag te stellen, schrijf me in een kanaal (niet in DM).",
         "dmHowTo": 'Om in het kanaal te vragen, noem *@Wiki Assistant* (typ `@Wiki` en kies hem uit de lijst).',
         "dmIntro": 'Hoi! 👋 Ik antwoord in <#{channel}> — klik op de naam en stel je vraag daar.',
         "dmDisabled": "Hoi! 👋 Schrijf me in een kanaal, ik antwoord daar.",
@@ -967,6 +988,53 @@ async def answer_and_post(
 
 
 # ---------------------------------------------------------------------------
+# App Home (scheda "Home" dell'app in Slack)
+# ---------------------------------------------------------------------------
+async def _publish_home(user_id: str) -> None:
+    """Pubblica la scheda Home dell'app: istruzioni, comandi e pulsante al canale."""
+    lang = get_pref(user_id) or await _user_lang(user_id) or "en"
+    home_name = ""
+    if SLACK_HOME_CHANNEL:
+        data = await _get_api("conversations.info", channel=SLACK_HOME_CHANNEL)
+        home_name = ((data.get("channel") or {}).get("name") or "")
+    channel_mention = f"<#{SLACK_HOME_CHANNEL}>" if SLACK_HOME_CHANNEL else ""
+    channel_name = f"#{home_name}" if home_name else "channel"
+    blocks = [
+        {"type": "header", "text": {"type": "plain_text", "text": "🌿 Wiki Assistant", "emoji": True}},
+        {
+            "type": "section",
+            "text": {"type": "mrkdwn", "text": _text(lang, "homeIntro", user=user_id)},
+        },
+    ]
+    if channel_mention:
+        blocks.append({
+            "type": "section",
+            "text": {"type": "mrkdwn", "text": _text(lang, "homeHow", channel=channel_mention)},
+        })
+    if CHAT_URL and CHAT_URL.startswith("http"):
+        blocks.append({
+            "type": "actions",
+            "elements": [{
+                "type": "button",
+                "text": {"type": "plain_text", "text": _text(lang, "homeBtn", channel_name=channel_name), "emoji": True},
+                "url": CHAT_URL,
+                "style": "primary",
+                "action_id": "home_go_channel",
+            }],
+        })
+    blocks.append({"type": "divider"})
+    blocks.append({
+        "type": "section",
+        "text": {"type": "mrkdwn", "text": _text(lang, "help")},
+    })
+    await _api(
+        "views.publish",
+        user_id=user_id,
+        view=json.dumps({"type": "home", "blocks": blocks}),
+    )
+
+
+# ---------------------------------------------------------------------------
 # Eventi
 # ---------------------------------------------------------------------------
 async def _handle(event: dict) -> None:
@@ -1043,6 +1111,8 @@ async def _handle(event: dict) -> None:
             await _post(channel, text)
             return
         if kind == "app_home_opened":
+            if event.get("tab", "home") == "home":
+                await _publish_home(user)
             return
     is_dm = False
     if kind == "app_mention":
