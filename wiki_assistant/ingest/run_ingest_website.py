@@ -437,7 +437,10 @@ def ingest_website(force: bool = False) -> int:
     updated = _insert_into_kb(kb, pages, force=force)
     # "14 pagine" erano le 14 varianti di lingua della stessa pagina: conto
     # le pagine logiche (senza ?setlang=xx).
-    inserted = len({_logical_url(u) for u in updated})
+    # GitHub si aggiorna in KB ma NON conta tra le modifiche: il profilo viene
+    # aggiornato spesso e non deve generare notifiche di release a raffica.
+    counted = [u for u in updated if not u.startswith(GITHUB_URL)]
+    inserted = len({_logical_url(u) for u in counted})
 
     # URLs that are no longer crawled must not stay in the knowledge base.
     if pages:
