@@ -22,7 +22,7 @@ from wiki_assistant.config import (
     WIKI_API_TOKEN,
     WIKI_EMAIL,
 )
-from wiki_assistant.ingest_lock import acquire, release
+from wiki_assistant.ingest_lock import is_locked
 from wiki_assistant.poller_checks import (
     last_run_ts,
     next_run_ts,
@@ -61,7 +61,9 @@ def main() -> None:
         if time.time() < next_run_ts():
             continue
 
-        if not acquire():
+        # Il lock vero lo prende run_ingest (e lo rilascia a fine corsa):
+        # qui controlliamo solo che non ci sia già una formazione in corso.
+        if is_locked():
             print("[poller] formazione già in corso, salto", flush=True)
             _schedule_next()
             continue
@@ -72,15 +74,17 @@ def main() -> None:
         print("[poller] avvio formazione completa (controllo randomico)", flush=True)
         started = time.time()
         try:
-            subprocess.run(
+            result = subprocess.run(
                 [sys.executable, "-m", "wiki_assistant.ingest.run_ingest"],
                 cwd="/app",
             )
-            print(f"[poller] formazione terminata in {time.time() - started:.0f}s", flush=True)
+            print(
+                f"[poller] formazione terminata in {time.time() - started:.0f}s "
+                f"(exit {result.returncode})",
+                flush=True,
+            )
         except Exception as exc:
             print(f"[poller] formazione fallita: {exc}", flush=True)
-        finally:
-            release()
 
         minutes = _schedule_next()
         print(f"[poller] prossimo controllo tra {minutes} min", flush=True)
