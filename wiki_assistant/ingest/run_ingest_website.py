@@ -437,9 +437,11 @@ def ingest_website(force: bool = False) -> int:
     updated = _insert_into_kb(kb, pages, force=force)
     # "14 pagine" erano le 14 varianti di lingua della stessa pagina: conto
     # le pagine logiche (senza ?setlang=xx).
-    # GitHub si aggiorna in KB ma NON conta tra le modifiche: il profilo viene
-    # aggiornato spesso e non deve generare notifiche di release a raffica.
-    counted = [u for u in updated if not u.startswith(GITHUB_URL)]
+    # Fonti "dietro le quinte" (GitHub/repo, henrydev.it, LinkedIn): si
+    # aggiornano in KB ma NON contano tra le modifiche, così l'assistente resta
+    # allineato senza generare release/notifiche che non interessano ai clienti.
+    private_sources = (GITHUB_URL, HENRYDEV_URL, LINKEDIN_URL)
+    counted = [u for u in updated if not u.startswith(private_sources)]
     inserted = len({_logical_url(u) for u in counted})
 
     # URLs that are no longer crawled must not stay in the knowledge base.
