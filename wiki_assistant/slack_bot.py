@@ -56,6 +56,7 @@ TEXTS = {
         "langUsage": "Lingua attuale: *{current}*. Uso: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Note di rilascio*",
         "noNews": "Nessuna novità recente.",
+        "thinking": "⏳ Sto preparando la risposta…",
         "images": "🖼️ Screenshot dal wiki",
         "fbUp": "👍 Utile",
         "fbDown": "👎 Non utile",
@@ -92,6 +93,7 @@ TEXTS = {
         "langUsage": "Current language: *{current}*. Usage: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Release notes*",
         "noNews": "No recent updates.",
+        "thinking": "⏳ Preparing the answer…",
         "images": "🖼️ Screenshots from the wiki",
         "fbUp": "👍 Useful",
         "fbDown": "👎 Not useful",
@@ -128,6 +130,7 @@ TEXTS = {
         "langUsage": "Langue actuelle : *{current}*. Utilisation : `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Notes de version*",
         "noNews": "Aucune nouveauté récente.",
+        "thinking": "⏳ Je prépare la réponse…",
         "images": "🖼️ Captures d'écran du wiki",
         "fbUp": "👍 Utile",
         "fbDown": "👎 Pas utile",
@@ -164,6 +167,7 @@ TEXTS = {
         "langUsage": "Aktuelle Sprache: *{current}*. Verwendung: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Versionshinweise*",
         "noNews": "Keine neuen Änderungen.",
+        "thinking": "⏳ Antwort wird vorbereitet…",
         "images": "🖼️ Screenshots aus dem Wiki",
         "fbUp": "👍 Hilfreich",
         "fbDown": "👎 Nicht hilfreich",
@@ -200,6 +204,7 @@ TEXTS = {
         "langUsage": "Huidige taal: *{current}*. Gebruik: `/wiki-lang it|en|fr|de|nl|auto`",
         "newsTitle": "📣 *Releaseopmerkingen*",
         "noNews": "Geen recente wijzigingen.",
+        "thinking": "⏳ Antwoord wordt voorbereid…",
         "images": "🖼️ Screenshots uit de wiki",
         "fbUp": "👍 Nuttig",
         "fbDown": "👎 Niet nuttig",
@@ -890,7 +895,7 @@ async def answer_and_post(
     is_dm: bool = False,
     images: list | None = None,
 ) -> None:
-    placeholder = await _post(channel, "🔎 Cerco nel wiki…", thread_ts)
+    placeholder = await _post(channel, _text(lang or "en", "thinking"), thread_ts)
     ts = placeholder.get("ts") or ""
 
     try:
